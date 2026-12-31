@@ -1,0 +1,19 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Local SQLite database files
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Keep private trip packs OUT of GitHub; only commit the dummy demo pack
+trips/*
+!trips/demo-island/
+!trips/demo-island/**
+
+# OS / Editor
+.DS_Store
+node_modules/
+*.log

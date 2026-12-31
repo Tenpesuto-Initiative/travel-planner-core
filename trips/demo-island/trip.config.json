@@ -1,0 +1,37 @@
+{
+  "tripId": "demo-island",
+  "tripTitle": "Sample Island Planner｜Demo Trip",
+  "tripSubtitle": "Generic demo trip pack · Replace via TRIP_DIR",
+  "heroEmoji": "🏝️",
+  "badgeText": "Demo Trip Pack",
+  "searchSuffix": "Sample Island",
+  "mapsListUrl": "https://maps.google.com/",
+  "mapsSync": {
+    "enabled": false,
+    "method": "server_script",
+    "intervalMinutes": 360,
+    "runOnStartup": false
+  },
+  "mapHeading": "🗺️ Proportional Map (Demo Island)",
+  "mapSubtitle": "Click any pin on the sample island to open its POI detail card",
+  "mapLegendNote": "── Scenic Coastal Road",
+  "eventsHeading": "🎉 Seasonal Events (Demo)",
+  "eventsSubtitle": "Sample limited-time festivals and activities linked to POIs.",
+  "regionLinks": {
+    "restaurantSearchBase": "https://www.google.com/search?q=restaurant+",
+    "hotelAreaPrefix": "Sample Island ",
+    "jalanUrl": ""
+  },
+  "days": [
+    { "key": "day1", "short": "Day 1", "title": "Day 1｜Arrival & Harbor", "accent": "#3B6E8C" },
+    { "key": "day2", "short": "Day 2", "title": "Day 2｜West Coast & Cafe", "accent": "#5F8575" },
+    { "key": "day3", "short": "Day 3", "title": "Day 3｜North Lighthouse", "accent": "#D4725B" }
+  ],
+  "defaultCoords": { "lat": 10.5, "lng": 100.5 },
+  "areaCoords": [
+    { "keywords": ["Harbor", "South", "南"], "lat": 10.22, "lng": 100.42 },
+    { "keywords": ["West", "Cafe", "西"], "lat": 10.48, "lng": 100.38 },
+    { "keywords": ["North", "Lighthouse", "北"], "lat": 10.78, "lng": 100.68 }
+  ],
+  "validBounds": { "minLat": 10.0, "maxLat": 11.0, "minLng": 100.0, "maxLng": 101.0 }
+}

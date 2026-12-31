@@ -1,0 +1,44 @@
+{
+  "mapType": "proportional_svg",
+  "aspectRatio": "5 / 6",
+  "viewBox": { "width": 500, "height": 600, "padLeft": 45, "padBottom": 25, "scaleX": 425, "scaleY": 540 },
+  "bounds": { "minLat": 10.05, "maxLat": 10.95, "minLng": 100.05, "maxLng": 100.95 },
+  "mainPolygons": [
+    {
+      "name": "Sample Island",
+      "reefStrokeWidth": 14,
+      "coords": [
+        [10.86, 100.65], [10.82, 100.78], [10.72, 100.83], [10.58, 100.74],
+        [10.46, 100.68], [10.34, 100.64], [10.22, 100.56], [10.16, 100.42],
+        [10.20, 100.28], [10.34, 100.26], [10.48, 100.30], [10.62, 100.42],
+        [10.76, 100.50]
+      ]
+    }
+  ],
+  "islands": [
+    { "name": "Tiny Atoll", "reefStrokeWidth": 6, "coords": [[10.78, 100.34], [10.81, 100.40], [10.75, 100.41], [10.73, 100.35]] }
+  ],
+  "shadingEllipses": [
+    { "cx": 300, "cy": 165, "rx": 40, "ry": 55, "rotate": 25, "fill": "#C6DEC0", "opacity": 0.5 }
+  ],
+  "roads": [
+    {
+      "name": "Coastal Highway",
+      "stroke": "#E0A96D",
+      "strokeWidth": 1.8,
+      "dashArray": "4 2",
+      "opacity": 0.85,
+      "coords": [[10.21, 100.38], [10.36, 100.36], [10.50, 100.42], [10.68, 100.58], [10.80, 100.68]]
+    }
+  ],
+  "compass": { "x": 445, "y": 52 },
+  "decorations": [
+    { "type": "text", "x": 65, "y": 440, "fontSize": 18, "content": "⛵" },
+    { "type": "text", "x": 340, "y": 145, "fontSize": 16, "content": "🌿" }
+  ],
+  "landmarks": [
+    { "name": "North Cape", "lat": 10.84, "lng": 100.68 },
+    { "name": "West Bay", "lat": 10.48, "lng": 100.35 },
+    { "name": "Harbor Town", "lat": 10.22, "lng": 100.42 }
+  ]
+}

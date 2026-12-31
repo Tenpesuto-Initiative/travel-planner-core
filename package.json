@@ -1,0 +1,14 @@
+{
+  "name": "travel-planner-core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reusable Japanese travel-journal-style collaborative trip planner driven by swappable Trip Packs, Node.js 22 native SQLite, Cookie auth, and AI JSON API.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node --no-warnings server/index.js",
+    "dev": "node --no-warnings --watch server/index.js"
+  }
+}

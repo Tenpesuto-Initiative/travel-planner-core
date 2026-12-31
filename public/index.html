@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旅計画｜Travel Planner</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="antialiased p-0 m-0 min-h-screen">
+  <!-- Loading Screen -->
+  <div id="bootLoader" class="min-h-screen flex items-center justify-center p-4">
+    <div id="bootLoaderText" class="text-sm text-[#6B726E] bg-[#FFFDF9] border border-[#E2D9C8] rounded-2xl px-5 py-3 shadow-sm">
+      ✈️ 載入旅計画中...
+    </div>
+  </div>
+
+  <!-- Passcode Gate (Cookie Auth via Backend) -->
+  <div id="gate" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#FFFDF9] border-2 border-[#E2D9C8] rounded-3xl p-6 sm:p-8 space-y-5 shadow-sm">
+      <div class="space-y-2">
+        <div class="inline-flex items-center gap-2 text-xs px-3 py-1 rounded-full bg-[#EBF1EC] text-[#3E5F4E] font-medium">
+          <span>📓 日系手帳版</span>
+          <span>·</span>
+          <span id="gateBadgeText">Travel Planner</span>
+        </div>
+        <h1 id="gateTitle" class="text-2xl font-bold text-[#2C3333] pt-1">旅計画</h1>
+        <p class="text-xs text-[#6B726E] leading-relaxed">
+          唔使登入 Google，揀選旅伴身分並輸入團友 Shared Passcode，即可打開比例地圖、投票心水、整理訂單同編排行程。
+        </p>
+      </div>
+
+      <form id="gateForm" class="space-y-3.5">
+        <div class="space-y-1.5 text-xs">
+          <span class="text-[#6B726E] block">1. 選擇你的旅伴身分</span>
+          <div id="gateBuddyPicker" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <label class="block space-y-1.5 text-xs">
+          <span class="text-[#6B726E]">2. 團友 Shared Passcode</span>
+          <input
+            id="passcodeInput"
+            type="password"
+            inputmode="numeric"
+            autocomplete="current-password"
+            placeholder="輸入團友 Passcode"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-sm focus:outline-none focus:ring-2 focus:ring-[#3B6E8C]"
+          />
+        </label>
+        <p id="gateError" class="text-xs text-[#C05246] hidden"></p>
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <button id="loginSubmitBtn" type="submit" class="flex-1 px-4 py-2.5 rounded-xl bg-[#3B6E8C] text-white text-sm font-medium hover:opacity-90 transition cursor-pointer">
+            登入旅計画
+          </button>
+        </div>
+      </form>
+      <p class="text-[11px] text-[#8C928E]">
+        登入狀態會安全儲存於 HttpOnly Cookie（30 日有效）；需要轉換身分請先登出。
+      </p>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4 min-w-0">
+    <!-- Top Editorial Header -->
+    <header class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-3xl p-4 space-y-3 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="heroEmojiDisplay" class="w-10 h-10 rounded-2xl bg-[#EBF1EC] border border-[#CBDAC9] flex items-center justify-center text-xl shrink-0">✈️</div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 id="tripTitleDisplay" class="text-lg sm:text-xl font-bold text-[#2C3333] truncate">旅計画</h1>
+              <button id="editSettingsBtn" type="button" class="text-xs px-2 py-0.5 rounded-lg bg-[#F3EDE0] text-[#5C6460] hover:bg-[#E7DEC9] cursor-pointer" title="修改旅程名稱與旅伴名稱">
+                ✏️ 設定名稱
+              </button>
+            </div>
+            <p id="tripSubtitleDisplay" class="text-xs text-[#6B726E]"></p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <a
+            id="mapsListHeaderLink"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium hover:opacity-90 transition"
+          >
+            <span>📍 Google Maps Shared List</span>
+            <span>↗</span>
+          </a>
+          <button id="openMapsSyncBtn" type="button" class="px-3 py-2 rounded-xl bg-[#EBF1EC] text-[#3E5F4E] text-xs font-medium hover:opacity-90 cursor-pointer">
+            🧭 同步 Maps
+          </button>
+          <a
+            href="/api/ui/print-html"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#FEF3C7] text-[#92400E] text-xs font-medium hover:opacity-90 transition"
+            title="打開列印優化手冊，可儲存為離線 PDF"
+          >
+            <span>📄 離線 PDF</span>
+          </a>
+          <button id="openJsonBtn" type="button" class="px-3 py-2 rounded-xl bg-[#F3EDE0] text-[#4B524E] text-xs font-medium hover:bg-[#E7DEC9] cursor-pointer">
+            🔄 匯入 / 匯出
+          </button>
+          <button id="logoutBtn" type="button" class="px-3 py-2 rounded-xl border border-[#D8CFC0] text-xs text-[#C05246] font-medium hover:bg-[#FEE2E2]/40 cursor-pointer">
+            🚪 登出
+          </button>
+        </div>
+      </div>
+
+      <!-- Current Identity Only (no post-login switcher) -->
+      <div class="pt-2.5 border-t border-[#EFE8DA] flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-[#6B726E]">目前身分：</span>
+          <div id="buddyBar" class="flex flex-wrap gap-1.5"></div>
+          <span id="syncStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[#FAF6EE] border border-[#E2D9C8] text-[#6B726E]">
+            已連線本地資料庫
+          </span>
+        </div>
+        <span class="text-xs text-[#8C928E]">提示：撳地圖點點／任何卡片都可打開 POI 詳細卡</span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="space-y-2">
+      <!-- Row 1: Main Trip Tabs -->
+      <div class="flex gap-2 overflow-x-auto whitespace-nowrap pb-1">
+        <button data-tab="map" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-medium border cursor-pointer">🗺️ 比例地圖（主頁）</button>
+        <button data-tab="itinerary" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-medium border cursor-pointer">📅 行程總結</button>
+        <button data-tab="pois" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-medium border cursor-pointer">📍 景點 & 美食</button>
+        <button data-tab="events" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-medium border cursor-pointer">🎉 特別活動</button>
+        <button data-tab="posts" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-medium border cursor-pointer">🔖 網站貼文</button>
+        <button data-tab="bookings" class="tab-btn px-3.5 py-2 rounded-xl text-xs font-medium border cursor-pointer">🧾 團體訂單</button>
+      </div>
+      <!-- Row 2: Always-Visible Collaboration Tabs with Live Counts -->
+      <div class="action-tab-row">
+        <span class="action-tab-label">📌 協作跟進：</span>
+        <button data-tab="polls" data-tab-row="action" class="tab-btn tab-btn-action px-3.5 py-2 rounded-xl text-xs font-medium border cursor-pointer">
+          <span>💬 待傾問題</span>
+          <span id="badgePolls" class="tab-badge tab-badge-muted">0</span>
+        </button>
+        <button data-tab="todos" data-tab-row="action" class="tab-btn tab-btn-action px-3.5 py-2 rounded-xl text-xs font-medium border cursor-pointer">
+          <span>✅ 待辦事項</span>
+          <span id="badgeTodos" class="tab-badge tab-badge-muted">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main Viewport -->
+    <main id="tabContent" class="min-w-0"></main>
+  </div>
+
+  <!-- POI Detail Pop-up Modal -->
+  <div id="poiModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-6">
+    <div id="poiModalBody" class="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#FFFDF9] border-2 border-[#E2D9C8] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl"></div>
+  </div>
+
+  <!-- Settings Modal (Trip Name & Buddy Names) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#FFFDF9] border-2 border-[#E2D9C8] rounded-3xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">✏️ 修改旅程與旅伴名稱</h2>
+        <button id="closeSettingsBtn" type="button" class="text-sm text-[#6B726E] hover:text-[#2C3333] cursor-pointer">✕</button>
+      </div>
+      <form id="settingsForm" class="space-y-3 text-xs">
+        <label class="block space-y-1">
+          <span class="text-[#6B726E] font-medium">旅程名稱</span>
+          <input id="settingTripName" class="w-full px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-sm" />
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[#6B726E] font-medium">旅程副標題 / 日期備註</span>
+          <input id="settingTripSubtitle" class="w-full px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs" />
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[#6B726E] font-medium">🎨 主題風格（Theme Pack）</span>
+          <select id="settingThemeSelect" class="w-full px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs cursor-pointer"></select>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[#6B726E] font-medium">📍 Google Maps Shared List 網址</span>
+          <input id="settingMapsListUrl" type="url" placeholder="https://maps.app.goo.gl/..." class="w-full px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs" />
+        </label>
+        <div class="space-y-2 pt-1">
+          <span class="text-[#6B726E] font-medium block">旅伴顯示名稱</span>
+          <div id="buddyNameInputs" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelSettingsBtn" class="px-4 py-2 rounded-xl border border-[#D8CFC0] text-xs cursor-pointer">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">儲存設定</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Google Maps Shared List Sync Modal -->
+  <div id="mapsSyncModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[#FFFDF9] border-2 border-[#E2D9C8] rounded-3xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">🧭 同步 Google Maps Shared List</h2>
+        <button id="closeMapsSyncBtn" type="button" class="text-sm text-[#6B726E] hover:text-[#2C3333] cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <p class="text-[#6B726E] leading-relaxed">
+          由於 Google Maps 官方 API 未開放讀取個人 Shared List，呢度提供<strong>雙層方案</strong>：① 按掣嘗試自動讀取公開清單；② 若被 Google 擋住，可即時貼上 Takeout JSON／CSV／地點文字自動去重匯入。
+        </p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <input id="mapsSyncUrlInput" type="url" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs" placeholder="https://maps.app.goo.gl/..." />
+          <button id="saveMapsUrlBtn" type="button" class="px-3 py-2 rounded-xl bg-[#F3EDE0] text-[#2C3333] font-medium hover:opacity-90 cursor-pointer">
+            💾 儲存網址
+          </button>
+          <button id="runAutoMapsSyncBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#3B6E8C] text-white font-medium cursor-pointer">
+            🔄 嘗試自動同步
+          </button>
+        </div>
+        <p id="mapsSyncMsg" class="text-xs hidden p-2.5 rounded-xl bg-[#FAF6EE] border border-[#E2D9C8]"></p>
+      </div>
+
+      <div class="pt-3 border-t border-[#EFE8DA] space-y-2 text-xs">
+        <span class="font-bold text-[#2C3333] block">📥 穩定匯入（Takeout GeoJSON / CSV / 文字貼上）</span>
+        <p class="text-[#6B726E]">格式範例：每行一個地點（<code class="font-mono">地點名 | Google Maps連結 | 地區</code>），或直接貼上 Google Takeout 匯出嘅 JSON／CSV。</p>
+        <textarea id="mapsPasteInput" rows="5" placeholder="例如：&#10;地點名稱 | https://maps.app.goo.gl/... | 地區" class="w-full p-3 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] font-mono text-xs"></textarea>
+        <div class="flex justify-end">
+          <button id="importMapsPasteBtn" type="button" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">
+            解析並匯入到待安排
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-[#EFE8DA] space-y-2 text-xs">
+        <span class="font-bold text-[#2C3333] block">🗂️ 最近同步記錄</span>
+        <div id="syncLogsList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON Import / Export Modal -->
+  <div id="jsonModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-xl bg-[#FFFDF9] border-2 border-[#E2D9C8] rounded-3xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">🔄 數據匯出 / 匯入（同 AI 協作更新用）</h2>
+        <button id="closeJsonBtn" type="button" class="text-sm text-[#6B726E] hover:text-[#2C3333] cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-[#6B726E] leading-relaxed">
+        呢個 App 獨立運作唔依賴 AI；除咗手動貼上匯入，你亦可以用預留嘅 JSON API（<code class="font-mono">GET /api/export</code> / <code class="font-mono">POST /api/import</code>）俾另一個行程規劃 AI 直接讀寫（詳見 <code class="font-mono">API_DOCS.md</code>）。
+      </p>
+      <div class="bg-[#FAF6EE] border border-[#E2D9C8] rounded-2xl p-3 space-y-2 text-xs">
+        <span class="font-bold text-[#2C3333] block">💾 下載離線手冊 / 完整備份（方便遷移或旅程後留念）</span>
+        <div class="flex flex-wrap gap-2">
+          <a href="/api/ui/print-html" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-medium hover:opacity-90">
+            📄 離線 PDF 手冊 ↗
+          </a>
+          <a href="/api/ui/backup/json" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white font-medium hover:opacity-90">
+            📦 完整備份 JSON（遷移用）
+          </a>
+          <a href="/api/ui/backup/markdown" class="px-3 py-1.5 rounded-xl bg-[#EBF1EC] text-[#3E5F4E] font-medium hover:opacity-90">
+            📝 Markdown 永久封存
+          </a>
+        </div>
+      </div>
+      <textarea id="jsonTextarea" rows="10" class="w-full p-3 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] font-mono text-xs"></textarea>
+      <p id="jsonMsg" class="text-xs hidden"></p>
+      <div class="flex flex-wrap justify-between gap-2">
+        <button id="copyJsonBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#EBF1EC] text-[#3E5F4E] text-xs font-semibold cursor-pointer">📋 複製 JSON</button>
+        <div class="flex flex-wrap gap-2">
+          <button id="resetAllBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[#D8CFC0] text-xs text-[#C05246] cursor-pointer">重設為預設</button>
+          <button id="mergeJsonBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#5F8575] text-white text-xs font-medium cursor-pointer">安全合併 (Merge)</button>
+          <button id="importJsonBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">覆蓋 (Replace)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast-banner hidden px-4 py-2.5 rounded-2xl bg-[#2C3333] text-[#FFFDF9] text-xs shadow-lg"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

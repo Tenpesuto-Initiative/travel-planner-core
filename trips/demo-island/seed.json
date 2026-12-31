@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 2,
+  "buddies": [
+    { "id": "A", "name": "Traveler A", "color": "#3B6E8C" },
+    { "id": "B", "name": "Traveler B", "color": "#5F8575" },
+    { "id": "C", "name": "Traveler C", "color": "#D4725B" },
+    { "id": "D", "name": "Traveler D", "color": "#8C6D46" }
+  ],
+  "pois": [
+    {
+      "id": "harbor_market",
+      "name": "Harbor Night Market",
+      "category": "景點",
+      "area": "Harbor South",
+      "lat": 10.22,
+      "lng": 100.42,
+      "hours": "16:00–22:00",
+      "closed": "Open daily",
+      "fromMaps": true,
+      "mapsUrl": "",
+      "specialLinks": {},
+      "desc": "Sample evening market near the harbor with street food and souvenirs.",
+      "votes": { "A": "love" },
+      "comments": [{ "id": "cm_demo_1", "buddy": "A", "text": "Great spot for Day 1 evening!", "time": "Demo" }]
+    },
+    {
+      "id": "cliff_cafe",
+      "name": "Cliffside Sunset Cafe",
+      "category": "餐廳",
+      "area": "West Bay",
+      "lat": 10.48,
+      "lng": 100.34,
+      "hours": "10:00–19:00",
+      "closed": "⚠️ Closed on Wednesdays",
+      "fromMaps": false,
+      "mapsUrl": "",
+      "specialLinks": {},
+      "desc": "Sample scenic cafe overlooking the western bay.",
+      "votes": {},
+      "comments": []
+    },
+    {
+      "id": "north_lighthouse",
+      "name": "North Cape Lighthouse",
+      "category": "景點",
+      "area": "North Cape",
+      "lat": 10.80,
+      "lng": 100.68,
+      "hours": "09:00–17:30",
+      "closed": "Open daily",
+      "fromMaps": false,
+      "mapsUrl": "",
+      "specialLinks": {},
+      "desc": "Sample panoramic coastal viewpoint at the northern tip.",
+      "votes": {},
+      "comments": []
+    },
+    {
+      "id": "bay_hotel_sample",
+      "name": "Bayview Boutique Hotel (Sample)",
+      "category": "酒店",
+      "area": "Harbor South",
+      "lat": 10.25,
+      "lng": 100.48,
+      "hours": "Check-in 15:00 / Check-out 11:00",
+      "closed": "—",
+      "fromMaps": false,
+      "mapsUrl": "",
+      "specialLinks": {},
+      "desc": "Sample hotel candidate with auto-generated booking search links.",
+      "votes": {},
+      "comments": []
+    }
+  ],
+  "itinerary": {
+    "unscheduled": ["bay_hotel_sample"],
+    "day1": { "am": [], "pm": ["harbor_market"], "nearby": [] },
+    "day2": { "am": [], "pm": ["cliff_cafe"], "nearby": [] },
+    "day3": { "am": ["north_lighthouse"], "pm": [], "nearby": [] }
+  },
+  "events": [
+    {
+      "id": "ev_demo_festival",
+      "title": "Sample Harbor Lantern Festival",
+      "period": "Summer Weekend (Demo)",
+      "area": "Harbor South",
+      "poiId": "harbor_market",
+      "desc": "Sample seasonal event linked to Harbor Night Market."
+    }
+  ],
+  "posts": [
+    {
+      "id": "post_demo_1",
+      "title": "Sample Island Weekend Guide",
+      "url": "https://example.com/",
+      "tags": ["Guide", "Demo"],
+      "poiId": "cliff_cafe",
+      "note": "Placeholder bookmark demonstrating tag filtering and POI linking."
+    }
+  ],
+  "bookings": [
+    {
+      "id": "bk_demo_flight",
+      "type": "機票",
+      "title": "Sample Flight (AAA → BBB)",
+      "datetime": "Day 1 · 10:00 (Sample)",
+      "owner": "Traveler A",
+      "status": "待訂",
+      "ref": "—",
+      "cost": "TBD",
+      "url": "",
+      "note": "Replace with real booking details in your private Trip Pack."
+    }
+  ],
+  "polls": [
+    {
+      "id": "poll_demo_1",
+      "title": "1. Transport option (Demo)",
+      "options": ["Rental car", "Public transit", "Mix of both"],
+      "votes": {}
+    }
+  ],
+  "todos": [
+    {
+      "id": "td_demo_1",
+      "title": "Confirm flight times & baggage allowance",
+      "category": "行前準備",
+      "owner": "全員",
+      "due": "出發前 2 星期",
+      "done": false
+    },
+    {
+      "id": "td_demo_2",
+      "title": "Book hotel candidates",
+      "category": "預訂事項",
+      "owner": "Traveler A",
+      "due": "TBD",
+      "done": false
+    }
+  ]
+}

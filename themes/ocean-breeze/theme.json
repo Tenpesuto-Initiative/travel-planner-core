@@ -1,0 +1,31 @@
+{
+  "id": "ocean-breeze",
+  "name": "海風藍白 (Ocean Breeze)",
+  "description": "清爽藍白海岸風，適合海島、渡假同夏日自駕旅程。",
+  "colors": {
+    "bg": "#F2F7FA",
+    "bgDot": "#CFE0EA",
+    "bgDotSize": "22px",
+    "surface": "#FFFFFF",
+    "surfaceSoft": "#F4F8FB",
+    "surfaceMuted": "#E7F0F6",
+    "border": "#D1E2EC",
+    "borderStrong": "#B9D1DF",
+    "text": "#1E3240",
+    "textMuted": "#566F80",
+    "textSubtle": "#7D95A6",
+    "primary": "#0E7490",
+    "secondary": "#0F766E",
+    "accent": "#EA580C",
+    "danger": "#C2410C",
+    "badgeBg": "#E0F2FE",
+    "badgeText": "#075985",
+    "mapSea": "#DBEFFE",
+    "mapWave": "#B8DCF7",
+    "mapReef": "#BDE9F2",
+    "mapLand": "#DCF2E6",
+    "mapIsland": "#D3ECE0",
+    "mapLandStroke": "#0F766E"
+  },
+  "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang HK\", \"Noto Sans TC\", \"Hiragino Sans\", sans-serif"
+}

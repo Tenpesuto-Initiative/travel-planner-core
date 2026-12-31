@@ -1,0 +1,31 @@
+{
+  "id": "minimal-mono",
+  "name": "極簡霧灰 (Minimal Mono)",
+  "description": "乾淨俐落嘅現代極簡風格，冇底紋圓點，重點突顯資訊層次。",
+  "colors": {
+    "bg": "#F5F5F4",
+    "bgDot": "transparent",
+    "bgDotSize": "20px",
+    "surface": "#FFFFFF",
+    "surfaceSoft": "#FAFAF9",
+    "surfaceMuted": "#EFEFED",
+    "border": "#E5E5E3",
+    "borderStrong": "#D4D4D1",
+    "text": "#1C1917",
+    "textMuted": "#57534E",
+    "textSubtle": "#78716C",
+    "primary": "#292524",
+    "secondary": "#57534E",
+    "accent": "#B45309",
+    "danger": "#B91C1C",
+    "badgeBg": "#EFEFED",
+    "badgeText": "#292524",
+    "mapSea": "#ECEFF1",
+    "mapWave": "#DCE1E5",
+    "mapReef": "#E2E6E9",
+    "mapLand": "#E6E8E6",
+    "mapIsland": "#DEDFDA",
+    "mapLandStroke": "#57534E"
+  },
+  "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang HK\", \"Noto Sans TC\", \"Hiragino Sans\", sans-serif"
+}
