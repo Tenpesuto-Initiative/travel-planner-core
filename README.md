@@ -2,7 +2,7 @@
 
 # travel-planner-core
 
-Planning a group trip without digging through endless chat messages? This is a reusable, **Japanese travel-journal-style collaborative trip planner**: open one shared link to view an interactive proportional map, day-by-day itinerary board, votes & comments, group bookings, polls, and a To-Do checklist. Generate an **offline PDF booklet** before your flight and download a **permanent archive** after the trip — **no Google sign-in or accounts required**, just pick your name and enter the group passcode.
+Planning a group trip without digging through endless chat messages? This is a reusable **collaborative group trip planner**: open one shared link to view an interactive proportional map, day-by-day itinerary board, votes & comments, group bookings, polls, and a To-Do checklist. Generate an **offline PDF booklet** before your flight and download a **permanent archive** after the trip — **no Google sign-in or accounts required**, just pick your name and enter the group passcode.
 
 > [!TIP]
 > **New here / non-technical?** Start with the plain-language guide: [**`GETTING_STARTED.md`**](GETTING_STARTED.md) (no jargon — shows how to let any AI set it up for you, or try the demo locally in 5 minutes).

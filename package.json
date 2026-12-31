@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Reusable Japanese travel-journal-style collaborative trip planner driven by swappable Trip Packs, Node.js 22 native SQLite, Cookie auth, and AI JSON API.",
+  "description": "Reusable collaborative group trip planner driven by swappable Trip Packs, Theme Packs, 4-language i18n, Node.js 22 native SQLite, Cookie auth, offline PDF/backup, and AI JSON API.",
   "engines": {
     "node": ">=22.0.0"
   },
