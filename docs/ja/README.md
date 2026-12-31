@@ -1,4 +1,4 @@
-🌐 **Language / 語言 / 言語**: [English](../../README.md) | [香港廣東話](../zh-HK/README.md) | [繁體中文 (台灣)](../zh-TW/README.md) | **日本語**
+🌐 **Language / 語言 / 言語**: [English](../../README.md) | [廣東話 (香港)](../zh-HK/README.md) | [繁體中文 (台灣)](../zh-TW/README.md) | **日本語**
 
 # travel-planner-core
 

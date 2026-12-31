@@ -1,4 +1,4 @@
-🌐 **Language / 語言 / 言語**: **English** | [香港廣東話](docs/zh-HK/README.md) | [繁體中文 (台灣)](docs/zh-TW/README.md) | [日本語](docs/ja/README.md)
+🌐 **Language / 語言 / 言語**: **English** | [廣東話 (香港)](docs/zh-HK/README.md) | [繁體中文 (台灣)](docs/zh-TW/README.md) | [日本語](docs/ja/README.md)
 
 # travel-planner-core
 
@@ -74,6 +74,6 @@ Open `http://localhost:3000`, pick `Traveler A`, and enter the demo passcode `12
 4. Test locally with `npm start` before deploying.
 
 ### Further Reading
-- **Beginner Guide**: [`GETTING_STARTED.md`](GETTING_STARTED.md) · [香港廣東話](docs/zh-HK/GETTING_STARTED.md) · [繁體中文 (台灣)](docs/zh-TW/GETTING_STARTED.md) · [日本語](docs/ja/GETTING_STARTED.md)
+- **Beginner Guide**: [`GETTING_STARTED.md`](GETTING_STARTED.md) · [廣東話 (香港)](docs/zh-HK/GETTING_STARTED.md) · [繁體中文 (台灣)](docs/zh-TW/GETTING_STARTED.md) · [日本語](docs/ja/GETTING_STARTED.md)
 - **Deployment Guide (Google Cloud / Cloudflare as suggested options, or any Node.js / Docker host)**: [`starter-pack/DEPLOY_GUIDE.md`](starter-pack/DEPLOY_GUIDE.md)
 - **AI Agent Setup & Two-Tier Update Policy**: [`starter-pack/AI_AGENT_SETUP.md`](starter-pack/AI_AGENT_SETUP.md) · [`API_DOCS.md`](API_DOCS.md)

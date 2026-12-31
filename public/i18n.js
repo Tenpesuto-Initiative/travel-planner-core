@@ -2,8 +2,8 @@
   const LANG_STORAGE_KEY = 'planner_lang_v1';
 
   const SUPPORTED_LANGS = [
-    { code: 'zh-HK', label: '廣東話 (HK)' },
-    { code: 'zh-TW', label: '繁體中文 (TW)' },
+    { code: 'zh-HK', label: '廣東話 (香港)' },
+    { code: 'zh-TW', label: '繁體中文 (台灣)' },
     { code: 'en', label: 'English' },
     { code: 'ja', label: '日本語' },
   ];

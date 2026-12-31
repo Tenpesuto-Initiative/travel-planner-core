@@ -1,4 +1,4 @@
-🌐 **Language / 語言 / 言語**: **English** | [香港廣東話](docs/zh-HK/GETTING_STARTED.md) | [繁體中文 (台灣)](docs/zh-TW/GETTING_STARTED.md) | [日本語](docs/ja/GETTING_STARTED.md)
+🌐 **Language / 語言 / 言語**: **English** | [廣東話 (香港)](docs/zh-HK/GETTING_STARTED.md) | [繁體中文 (台灣)](docs/zh-TW/GETTING_STARTED.md) | [日本語](docs/ja/GETTING_STARTED.md)
 
 # Getting Started (No Coding Background Needed)
 
