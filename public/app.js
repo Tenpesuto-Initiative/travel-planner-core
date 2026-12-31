@@ -1,5 +1,7 @@
 (() => {
   const UI_PREF_KEY = 'planner_ui_prefs_v1';
+  const I18N = window.PLANNER_I18N;
+  const { t, tVal, getLang, setLang, applyStaticI18n, SUPPORTED_LANGS } = I18N;
 
   const ui = {
     authenticated: false,
@@ -10,6 +12,7 @@
     poiSearch: '',
     postTagFilter: '全部',
     todoFilter: '全部',
+    editingTodoId: null,
     openPoiId: null,
     pollTimer: null,
   };
@@ -43,11 +46,11 @@
     heroEmoji: '✈️',
     badgeText: 'Travel Planner',
     searchSuffix: '',
-    mapHeading: '🗺️ 比例地圖（點擊圓點睇詳情）',
-    mapSubtitle: '依經緯度比例標示已選與候選地點',
+    mapHeading: '',
+    mapSubtitle: '',
     mapLegendNote: '',
-    eventsHeading: '🎉 特別活動・展覽・季節情報',
-    eventsSubtitle: '收集限定活動與節慶，可直接連去相關 POI 或加入行程。',
+    eventsHeading: '',
+    eventsSubtitle: '',
     regionLinks: { restaurantSearchBase: '', hotelAreaPrefix: '', jalanUrl: '' },
     days: [
       { key: 'day1', short: 'Day 1', title: 'Day 1', accent: '#3B6E8C' },
@@ -102,9 +105,47 @@
     }`;
   }
 
+  function syncExportLinks() {
+    const langParam = encodeURIComponent(getLang());
+    const pdf1 = document.getElementById('offlinePdfHeaderLink');
+    const pdf2 = document.getElementById('backupPdfLink');
+    const md = document.getElementById('backupMdLink');
+    if (pdf1) pdf1.href = `/api/ui/print-html?lang=${langParam}`;
+    if (pdf2) pdf2.href = `/api/ui/print-html?lang=${langParam}`;
+    if (md) md.href = `/api/ui/backup/markdown?lang=${langParam}`;
+  }
+
+  function initLangSelectors() {
+    const optionsHtml = SUPPORTED_LANGS.map((l) => `<option value="${esc(l.code)}">${esc(l.label)}</option>`).join('');
+    ['gateLangSelect', 'appLangSelect'].forEach((id) => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      sel.innerHTML = optionsHtml;
+      sel.value = getLang();
+      sel.onchange = () => {
+        setLang(sel.value);
+        ['gateLangSelect', 'appLangSelect'].forEach((otherId) => {
+          const other = document.getElementById(otherId);
+          if (other) other.value = getLang();
+        });
+        applyStaticI18n();
+        syncExportLinks();
+        if (ui.authenticated && state) {
+          setSyncBadge(formatTimeLabel(state.updatedAt));
+          renderApp();
+          if (ui.openPoiId && !document.getElementById('poiModal').classList.contains('hidden')) {
+            openPoiModal(ui.openPoiId);
+          }
+        } else {
+          renderGate();
+        }
+      };
+    });
+  }
+
   function applyTheme() {
-    const t = publicConfig.theme;
-    const c = t?.colors || {};
+    const th = publicConfig.theme;
+    const c = th?.colors || {};
     const root = document.documentElement.style;
     const mapping = {
       '--bg': c.bg,
@@ -124,7 +165,7 @@
       '--danger': c.danger,
       '--badge-bg': c.badgeBg,
       '--badge-text': c.badgeText,
-      '--font-family': t?.fontFamily,
+      '--font-family': th?.fontFamily,
     };
     for (const [k, v] of Object.entries(mapping)) {
       if (v) root.setProperty(k, v);
@@ -133,9 +174,11 @@
 
   function applyBranding() {
     applyTheme();
+    applyStaticI18n();
+    syncExportLinks();
     document.title = publicConfig.tripTitle;
     const loader = document.getElementById('bootLoaderText');
-    if (loader) loader.textContent = `${publicConfig.heroEmoji} 載入 ${publicConfig.tripTitle} 中...`;
+    if (loader) loader.textContent = `${publicConfig.heroEmoji} ${t('loadingTrip', { title: publicConfig.tripTitle })}`;
     const badge = document.getElementById('gateBadgeText');
     if (badge) badge.textContent = publicConfig.badgeText;
     const hero = document.getElementById('heroEmojiDisplay');
@@ -157,10 +200,10 @@
       state = null;
       stopPolling();
       renderGate();
-      throw new Error(data.error || '請重新登入');
+      throw new Error(data.error || 'Unauthorized');
     }
     if (!resp.ok) {
-      throw new Error(data.error || `請求失敗 (${resp.status})`);
+      throw new Error(data.error || `Request failed (${resp.status})`);
     }
     return data;
   }
@@ -194,7 +237,7 @@
     if (poi.category === '餐廳') {
       const base = rl.restaurantSearchBase || 'https://www.google.com/search?q=';
       links.push({
-        label: base.includes('tabelog.com') ? '食べログ Tabelog' : '餐廳搜尋',
+        label: base.includes('tabelog.com') ? '食べログ Tabelog' : t('linkRestaurantSearch'),
         url: poi.specialLinks?.tabelog ? safeUrl(poi.specialLinks.tabelog) : `${base}${q}`,
         manual: Boolean(poi.specialLinks?.tabelog),
       });
@@ -224,7 +267,7 @@
       });
     }
     if (poi.specialLinks?.official) {
-      links.push({ label: '官方網站', url: safeUrl(poi.specialLinks.official), manual: true });
+      links.push({ label: t('linkOfficial'), url: safeUrl(poi.specialLinks.official), manual: true });
     }
     return links;
   }
@@ -234,14 +277,14 @@
     const itin = state?.itinerary || {};
     for (const d of days) {
       const obj = itin[d.key] || {};
-      if ((obj.am || []).includes(poiId)) return { key: `${d.key}:am`, dayKey: d.key, partKey: 'am', label: `${d.short} 上晝`, color: d.accent };
-      if ((obj.pm || []).includes(poiId)) return { key: `${d.key}:pm`, dayKey: d.key, partKey: 'pm', label: `${d.short} 下晝`, color: d.accent };
-      if ((obj.nearby || []).includes(poiId)) return { key: `${d.key}:nearby`, dayKey: d.key, partKey: 'nearby', label: `${d.short} 附近參考`, color: d.accent };
+      if ((obj.am || []).includes(poiId)) return { key: `${d.key}:am`, dayKey: d.key, partKey: 'am', label: t('slotLabelAm', { day: d.short }), color: d.accent };
+      if ((obj.pm || []).includes(poiId)) return { key: `${d.key}:pm`, dayKey: d.key, partKey: 'pm', label: t('slotLabelPm', { day: d.short }), color: d.accent };
+      if ((obj.nearby || []).includes(poiId)) return { key: `${d.key}:nearby`, dayKey: d.key, partKey: 'nearby', label: t('slotLabelNearby', { day: d.short }), color: d.accent };
     }
     if ((itin.unscheduled || []).includes(poiId)) {
-      return { key: 'unscheduled', dayKey: 'unscheduled', partKey: '', label: '待安排', color: '#D69E2E' };
+      return { key: 'unscheduled', dayKey: 'unscheduled', partKey: '', label: t('legendUnscheduled'), color: '#D69E2E' };
     }
-    return { key: 'candidate', dayKey: 'candidate', partKey: '', label: '候選', color: '#8C928E' };
+    return { key: 'candidate', dayKey: 'candidate', partKey: '', label: t('legendCandidate'), color: '#8C928E' };
   }
 
   function projectCoord(lat, lng) {
@@ -268,12 +311,12 @@
   }
 
   function formatTimeLabel(iso) {
-    if (!iso) return '已同步';
+    if (!iso) return t('synced');
     const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '已同步';
+    if (Number.isNaN(d.getTime())) return t('synced');
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
-    return `已同步 ${hh}:${mm}`;
+    return t('syncedAt', { time: `${hh}:${mm}` });
   }
 
   async function refreshState({ silent = false } = {}) {
@@ -293,7 +336,7 @@
       if (!silent) renderApp();
       return true;
     } catch {
-      if (!silent) setSyncBadge('同步失敗', true);
+      if (!silent) setSyncBadge(t('syncFailed'), true);
       return false;
     }
   }
@@ -388,36 +431,36 @@
       if (totalPolls === 0) {
         pollsBadge.textContent = '0';
         pollsBadge.className = 'tab-badge tab-badge-muted';
-        if (btn) btn.title = '暫無待傾問題';
+        if (btn) btn.title = t('tipNoPolls');
       } else if (unvotedPolls > 0) {
-        pollsBadge.textContent = `${unvotedPolls} 未投`;
+        pollsBadge.textContent = t('badgeUnvoted', { n: unvotedPolls });
         pollsBadge.className = 'tab-badge tab-badge-alert';
-        if (btn) btn.title = `共有 ${totalPolls} 條待傾問題，你仲有 ${unvotedPolls} 條未投票`;
+        if (btn) btn.title = t('tipUnvotedPolls', { total: totalPolls, n: unvotedPolls });
       } else {
-        pollsBadge.textContent = `✓ ${totalPolls}`;
+        pollsBadge.textContent = t('badgeDoneCount', { n: totalPolls });
         pollsBadge.className = 'tab-badge tab-badge-done';
-        if (btn) btn.title = `全部 ${totalPolls} 條待傾問題你已投票`;
+        if (btn) btn.title = t('tipAllVotedPolls', { total: totalPolls });
       }
     }
 
     const todos = state?.todos || [];
     const totalTodos = todos.length;
-    const pendingTodos = todos.filter((t) => !t.done).length;
+    const pendingTodos = todos.filter((x) => !x.done).length;
     const todosBadge = document.getElementById('badgeTodos');
     if (todosBadge) {
       const btn = todosBadge.closest('button');
       if (totalTodos === 0) {
         todosBadge.textContent = '0';
         todosBadge.className = 'tab-badge tab-badge-muted';
-        if (btn) btn.title = '暫無待辦事項';
+        if (btn) btn.title = t('tipNoTodos');
       } else if (pendingTodos > 0) {
-        todosBadge.textContent = `${pendingTodos} 未完`;
+        todosBadge.textContent = t('badgePending', { n: pendingTodos });
         todosBadge.className = 'tab-badge tab-badge-alert';
-        if (btn) btn.title = `尚有 ${pendingTodos} 項未完成（共 ${totalTodos} 項）`;
+        if (btn) btn.title = t('tipPendingTodos', { n: pendingTodos, total: totalTodos });
       } else {
-        todosBadge.textContent = '✓ 完成';
+        todosBadge.textContent = t('badgeAllDone');
         todosBadge.className = 'tab-badge tab-badge-done';
-        if (btn) btn.title = `全部 ${totalTodos} 項待辦已完成`;
+        if (btn) btn.title = t('tipAllDoneTodos', { total: totalTodos });
       }
     }
   }
@@ -556,11 +599,11 @@
     const days = getDays();
     const mc = publicConfig.mapConfig || {};
     const filters = [
-      { key: 'all', label: '全部地點' },
-      { key: 'scheduled', label: `已排入 Day 1–${days.length}` },
-      { key: 'maps', label: '📍 Maps 清單' },
-      { key: '餐廳', label: '🥩 美食餐廳' },
-      { key: '酒店', label: '🏨 酒店候選' },
+      { key: 'all', label: t('mapFilterAll') },
+      { key: 'scheduled', label: t('mapFilterScheduled', { n: days.length }) },
+      { key: 'maps', label: t('mapFilterMaps') },
+      { key: '餐廳', label: t('mapFilterFood') },
+      { key: '酒店', label: t('mapFilterHotel') },
     ];
 
     const visiblePois = state.pois.filter((p) => {
@@ -575,8 +618,8 @@
         <section class="lg:col-span-8 bg-[#FFFDF9] border border-[#E2D9C8] rounded-3xl p-4 space-y-3 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm sm:text-base font-bold text-[#2C3333]">${esc(publicConfig.mapHeading)}</h2>
-              <p class="text-xs text-[#6B726E]">${esc(publicConfig.mapSubtitle)}</p>
+              <h2 class="text-sm sm:text-base font-bold text-[#2C3333]">${esc(publicConfig.mapHeading || t('tabMap'))}</h2>
+              <p class="text-xs text-[#6B726E]">${esc(publicConfig.mapSubtitle || t('headerTip'))}</p>
             </div>
             <div class="flex flex-wrap gap-1.5">
               ${filters
@@ -587,7 +630,7 @@
                     ui.mapFilter === f.key
                       ? 'bg-[#EBF1EC] border-[#5F8575] text-[#2F4D3F] font-semibold'
                       : 'bg-[#FAF6EE] border-[#D8CFC0] text-[#6B726E]'
-                  }">${f.label}</button>
+                  }">${esc(f.label)}</button>
               `
                 )
                 .join('')}
@@ -600,17 +643,17 @@
 
           <div class="flex flex-wrap items-center gap-3 text-xs text-[#5C6460] pt-1">
             ${days.map((d) => `<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background:${esc(d.accent)}"></span>${esc(d.short)}</span>`).join('')}
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#D69E2E]"></span>待安排</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#8C928E]"></span>候選</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#D69E2E]"></span>${esc(t('legendUnscheduled'))}</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#8C928E]"></span>${esc(t('legendCandidate'))}</span>
             ${publicConfig.mapLegendNote ? `<span class="ml-auto text-[#8C928E]">${esc(publicConfig.mapLegendNote)}</span>` : ''}
           </div>
         </section>
 
         <aside class="lg:col-span-4 bg-[#FFFDF9] border border-[#E2D9C8] rounded-3xl p-4 space-y-3 shadow-sm flex flex-col lg:max-h-[620px]">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold">📌 地圖地點一覽 (${visiblePois.length})</h3>
+            <h3 class="text-sm font-bold">${esc(t('mapSideHeading', { n: visiblePois.length }))}</h3>
             <button type="button" id="quickAddPoiFromMap" class="text-xs px-2.5 py-1 rounded-lg bg-[#EBF1EC] text-[#3E5F4E] font-semibold cursor-pointer">
-              ＋ 新增 POI
+              ${esc(t('addPoiBtn'))}
             </button>
           </div>
           <div class="space-y-2 overflow-y-auto pr-1 flex-1">
@@ -625,7 +668,7 @@
                     <span class="shrink-0 text-xs px-2 py-0.5 rounded-full text-white" style="background:${slot.color}">${esc(slot.label)}</span>
                   </div>
                   <div class="flex items-center justify-between text-xs text-[#6B726E]">
-                    <span>${esc(p.area)} · ${esc(p.category)}${p.fromMaps ? ' · 📍Maps' : ''}</span>
+                    <span>${esc(p.area)} · ${esc(tVal(p.category))}${p.fromMaps ? ' · 📍Maps' : ''}</span>
                     <span>${loveCount ? `❤️ ${loveCount}` : ''} ${p.comments?.length ? `💬 ${p.comments.length}` : ''}</span>
                   </div>
                 </button>
@@ -658,18 +701,18 @@
   function renderItinerary() {
     const days = getDays();
     const cols = [
-      { key: 'unscheduled', short: '📌 待安排', title: '📌 待安排（Unscheduled）', accent: '#D69E2E', isUnscheduled: true },
+      { key: 'unscheduled', short: t('slotUnscheduledShort'), title: t('slotUnscheduledTitle'), accent: '#D69E2E', isUnscheduled: true },
       ...days,
     ];
 
     const slotOptions = [
-      { val: 'unscheduled', label: '📌 待安排' },
+      { val: 'unscheduled', label: t('slotUnscheduledShort') },
       ...days.flatMap((d) => [
-        { val: `${d.key}:am`, label: `${d.short} 上晝重點` },
-        { val: `${d.key}:pm`, label: `${d.short} 下晝重點` },
-        { val: `${d.key}:nearby`, label: `${d.short} 附近參考` },
+        { val: `${d.key}:am`, label: t('slotOptAm', { day: d.short }) },
+        { val: `${d.key}:pm`, label: t('slotOptPm', { day: d.short }) },
+        { val: `${d.key}:nearby`, label: t('slotOptNearby', { day: d.short }) },
       ]),
-      { val: 'candidate', label: '移出行程（變回候選）' },
+      { val: 'candidate', label: t('slotOptCandidate') },
     ];
 
     function renderItinCard(pid, currentSlotVal) {
@@ -697,13 +740,13 @@
       <div class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-3xl p-4 space-y-3 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm sm:text-base font-bold">📅 行程總結看板（上晝／下晝重點 ＋ 附近順路參考）</h2>
-            <p class="text-xs text-[#6B726E]">每日只定 1 個上晝重點＋1 個下晝重點，其餘放「附近參考」到時睇心情同天氣再去，唔會趕！</p>
+            <h2 class="text-sm sm:text-base font-bold">${esc(t('itinHeading'))}</h2>
+            <p class="text-xs text-[#6B726E]">${esc(t('itinSubtitle'))}</p>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1">
-          <span class="text-xs text-[#6B726E] shrink-0">快速跳轉：</span>
+          <span class="text-xs text-[#6B726E] shrink-0">${esc(t('quickJump'))}</span>
           ${cols
             .map((c) => {
               const count = c.isUnscheduled
@@ -734,7 +777,7 @@
                     <span class="text-xs px-2 py-0.5 rounded-full bg-[#FFFDF9] border border-[#E2D9C8] text-[#6B726E]">${ids.length}</span>
                   </div>
                   <div class="space-y-2">
-                    ${ids.length ? ids.map((pid) => renderItinCard(pid, 'unscheduled')).join('') : `<p class="text-xs text-[#8C928E] py-4 text-center">暫時未有待安排項目</p>`}
+                    ${ids.length ? ids.map((pid) => renderItinCard(pid, 'unscheduled')).join('') : `<p class="text-xs text-[#8C928E] py-4 text-center">${esc(t('slotUnscheduledEmpty'))}</p>`}
                   </div>
                 </div>
               `;
@@ -742,9 +785,9 @@
               const dayObj = state.itinerary[c.key] || { am: [], pm: [], nearby: [] };
               const total = (dayObj.am?.length || 0) + (dayObj.pm?.length || 0) + (dayObj.nearby?.length || 0);
               const sections = [
-                { pKey: 'am', title: '🌅 上晝重點', ids: dayObj.am || [], empty: '未定上晝重點' },
-                { pKey: 'pm', title: '☀️ 下晝／晚上重點', ids: dayObj.pm || [], empty: '未定下晝重點' },
-                { pKey: 'nearby', title: '🌿 附近順路參考（睇情況再去）', ids: dayObj.nearby || [], empty: '可加附近備選景點/餐廳' },
+                { pKey: 'am', title: t('slotAm'), ids: dayObj.am || [], empty: t('slotAmEmpty') },
+                { pKey: 'pm', title: t('slotPm'), ids: dayObj.pm || [], empty: t('slotPmEmpty') },
+                { pKey: 'nearby', title: t('slotNearby'), ids: dayObj.nearby || [], empty: t('slotNearbyEmpty') },
               ];
               return `
               <div id="itin-col-${esc(c.key)}" class="w-full md:w-76 md:shrink-0 bg-[#FAF6EE] border border-[#E2D9C8] rounded-2xl p-3 flex flex-col gap-3 scroll-mt-4">
@@ -756,11 +799,11 @@
                   .map(
                     (sec) => `
                   <div class="space-y-1.5">
-                    <div class="text-xs font-semibold text-[#5C6460]">${sec.title}</div>
+                    <div class="text-xs font-semibold text-[#5C6460]">${esc(sec.title)}</div>
                     ${
                       sec.ids.length
                         ? sec.ids.map((pid) => renderItinCard(pid, `${c.key}:${sec.pKey}`)).join('')
-                        : `<div class="text-xs text-[#9BA09B] px-2.5 py-2 rounded-xl border border-dashed border-[#D8CFC0] text-center">${sec.empty}</div>`
+                        : `<div class="text-xs text-[#9BA09B] px-2.5 py-2 rounded-xl border border-dashed border-[#D8CFC0] text-center">${esc(sec.empty)}</div>`
                     }
                   </div>
                 `
@@ -792,7 +835,7 @@
           });
           state.itinerary = res.itinerary;
           renderItinerary();
-          showToast('已更新行程編排');
+          showToast(t('toastItinUpdated'));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -801,7 +844,13 @@
   }
 
   function renderPois() {
-    const filters = ['全部', 'Maps清單', '景點', '餐廳', '酒店'];
+    const filters = [
+      { key: '全部', label: t('filterAll') },
+      { key: 'Maps清單', label: t('filterMaps') },
+      { key: '景點', label: t('catSight') },
+      { key: '餐廳', label: t('catFood') },
+      { key: '酒店', label: t('catHotel') },
+    ];
     const list = state.pois.filter((p) => {
       const matchF = ui.poiFilter === '全部' || (ui.poiFilter === 'Maps清單' && p.fromMaps) || p.category === ui.poiFilter;
       const q = ui.poiSearch.trim().toLowerCase();
@@ -822,35 +871,35 @@
               ${filters
                 .map(
                   (f) => `
-                <button type="button" data-pf="${f}" class="pf-btn px-3 py-1.5 rounded-full text-xs border cursor-pointer ${
-                  ui.poiFilter === f ? 'bg-[#EBF1EC] border-[#5F8575] text-[#2F4D3F] font-semibold' : 'bg-[#FAF6EE] border-[#D8CFC0] text-[#6B726E]'
-                }">${f}</button>
+                <button type="button" data-pf="${f.key}" class="pf-btn px-3 py-1.5 rounded-full text-xs border cursor-pointer ${
+                  ui.poiFilter === f.key ? 'bg-[#EBF1EC] border-[#5F8575] text-[#2F4D3F] font-semibold' : 'bg-[#FAF6EE] border-[#D8CFC0] text-[#6B726E]'
+                }">${esc(f.label)}</button>
               `
                 )
                 .join('')}
             </div>
             <div class="flex items-center gap-2 w-full sm:w-auto">
-              <input id="poiSearchInput" value="${esc(ui.poiSearch)}" placeholder="搜尋地點／地區..." class="flex-1 sm:w-48 px-3 py-1.5 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs" />
-              <button id="toggleAddPoiBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer shrink-0">＋ 新增 POI</button>
+              <input id="poiSearchInput" value="${esc(ui.poiSearch)}" placeholder="${esc(t('poiSearchPh'))}" class="flex-1 sm:w-48 px-3 py-1.5 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs" />
+              <button id="toggleAddPoiBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer shrink-0">${esc(t('addPoiBtn'))}</button>
             </div>
           </div>
 
           <form id="addPoiBox" class="hidden pt-3 border-t border-[#EFE8DA] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <input id="npName" required placeholder="地點／餐廳／酒店名稱 *" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="npName" required placeholder="${esc(t('poiNamePh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
             <div class="grid grid-cols-2 gap-2">
               <select id="npCat" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-                <option value="景點">景點</option>
-                <option value="餐廳">餐廳</option>
-                <option value="酒店">酒店</option>
+                <option value="景點">${esc(t('catSight'))}</option>
+                <option value="餐廳">${esc(t('catFood'))}</option>
+                <option value="酒店">${esc(t('catHotel'))}</option>
               </select>
-              <input id="npArea" placeholder="地區" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+              <input id="npArea" placeholder="${esc(t('poiAreaPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
             </div>
-            <input id="npHours" placeholder="開放時間（可留空）" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-            <input id="npClosed" placeholder="定休日（如：⚠️ 逢週三休）" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-            <input id="npDesc" placeholder="簡介／備註" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="npHours" placeholder="${esc(t('poiHoursPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="npClosed" placeholder="${esc(t('poiClosedPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="npDesc" placeholder="${esc(t('poiDescPh'))}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
             <div class="sm:col-span-2 flex items-center justify-between gap-2">
-              <span class="text-[#6B726E]">自動產生 Google Maps「開圖儲存」連結，及餐廳／酒店搜尋連結。</span>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">加入清單</button>
+              <span class="text-[#6B726E]">${esc(t('poiAutoHint'))}</span>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">${esc(t('poiAddSubmit'))}</button>
             </div>
           </form>
         </div>
@@ -868,17 +917,17 @@
               <article class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-xs">
                 <div class="space-y-2">
                   <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="washi-tag text-xs px-2 py-0.5 rounded-r-md font-medium">${esc(p.category)} · ${esc(p.area)}</span>
+                    <span class="washi-tag text-xs px-2 py-0.5 rounded-r-md font-medium">${esc(tVal(p.category))} · ${esc(p.area)}</span>
                     <span class="text-xs px-2 py-0.5 rounded-full text-white" style="background:${slot.color}">${esc(slot.label)}</span>
                   </div>
                   <button type="button" data-poi="${esc(p.id)}" class="poi-open text-left text-sm font-bold text-[#2C3333] hover:text-[#3B6E8C] cursor-pointer">${esc(p.name)}</button>
                   <p class="text-xs text-[#6B726E] leading-relaxed">${esc(p.desc)}</p>
                   <div class="text-xs space-y-0.5 text-[#5C6460]">
-                    <div>🕒 ${esc(p.hours || '未填寫')}</div>
-                    <div class="${p.closed?.includes('⚠️') ? 'text-[#C05246] font-semibold' : ''}">🗓️ 定休：${esc(p.closed || '未填寫')}</div>
+                    <div>🕒 ${esc(p.hours || t('hoursUnknown'))}</div>
+                    <div class="${p.closed?.includes('⚠️') ? 'text-[#C05246] font-semibold' : ''}">${esc(t('closedPrefix'))}${esc(p.closed || t('hoursUnknown'))}</div>
                   </div>
                   <div class="flex flex-wrap gap-1.5 pt-1">
-                    <a href="${getGoogleMapsLink(p)}" target="_blank" rel="noopener noreferrer" class="text-xs px-2 py-1 rounded-lg bg-[#EBF1EC] text-[#3E5F4E] hover:opacity-85">📍 Google Maps ↗</a>
+                    <a href="${getGoogleMapsLink(p)}" target="_blank" rel="noopener noreferrer" class="text-xs px-2 py-1 rounded-lg bg-[#EBF1EC] text-[#3E5F4E] hover:opacity-85">${esc(t('googleMapsShort'))}</a>
                     ${sLinks.map((l) => `<a href="${l.url}" target="_blank" rel="noopener noreferrer" class="text-xs px-2 py-1 rounded-lg bg-[#F3EDE0] text-[#4B524E] hover:opacity-85">${esc(l.label)} ↗</a>`).join('')}
                   </div>
                 </div>
@@ -889,7 +938,7 @@
                     <button type="button" data-poi="${esc(p.id)}" data-v="skip" class="pv-btn px-2 py-1 rounded-lg border cursor-pointer ${myVote === 'skip' ? 'bg-[#6B726E] text-white border-[#6B726E]' : 'bg-[#FAF6EE] border-[#D8CFC0]'}">⏭️</button>
                   </div>
                   <button type="button" data-poi="${esc(p.id)}" class="poi-open text-xs text-[#3B6E8C] font-medium hover:underline cursor-pointer">
-                    💬 留言 (${p.comments?.length || 0}) / 詳情
+                    ${esc(t('commentsDetailsBtn', { n: p.comments?.length || 0 }))}
                   </button>
                 </div>
               </article>
@@ -932,14 +981,14 @@
             name,
             category: document.getElementById('npCat').value,
             area: document.getElementById('npArea').value.trim() || publicConfig.tripTitle,
-            hours: document.getElementById('npHours').value.trim() || '待補',
-            closed: document.getElementById('npClosed').value.trim() || '待查',
-            desc: document.getElementById('npDesc').value.trim() || '旅伴新增地點（可在詳情卡手動修正連結／加入行程）。',
+            hours: document.getElementById('npHours').value.trim() || t('hoursUnknown'),
+            closed: document.getElementById('npClosed').value.trim() || t('hoursUnknown'),
+            desc: document.getElementById('npDesc').value.trim() || t('poiDefaultDesc'),
           }),
         });
         state.pois.unshift(res.poi);
         renderPois();
-        showToast('已新增地點');
+        showToast(t('toastPoiAdded'));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -970,23 +1019,23 @@
       <div class="space-y-4">
         <div class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-3xl p-4 flex flex-wrap items-center justify-between gap-2 shadow-sm">
           <div>
-            <h2 class="text-sm sm:text-base font-bold">${esc(publicConfig.eventsHeading)}</h2>
-            <p class="text-xs text-[#6B726E]">${esc(publicConfig.eventsSubtitle)}</p>
+            <h2 class="text-sm sm:text-base font-bold">${esc(publicConfig.eventsHeading || t('tabEvents'))}</h2>
+            <p class="text-xs text-[#6B726E]">${esc(publicConfig.eventsSubtitle || '')}</p>
           </div>
-          <button id="toggleAddEvBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">＋ 新增活動</button>
+          <button id="toggleAddEvBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">${esc(t('addEventBtn'))}</button>
         </div>
 
         <form id="addEvBox" class="hidden bg-[#FFFDF9] border border-[#E2D9C8] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <input id="evTitle" required placeholder="活動／展覽名稱 *" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="evPeriod" placeholder="日期／期間" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="evArea" placeholder="地點／地區" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="evTitle" required placeholder="${esc(t('evTitlePh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="evPeriod" placeholder="${esc(t('evPeriodPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="evArea" placeholder="${esc(t('evAreaPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
           <select id="evPoi" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-            <option value="">（可選）關聯至現有 POI...</option>
+            <option value="">${esc(t('linkPoiOpt'))}</option>
             ${state.pois.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}
           </select>
-          <input id="evDesc" placeholder="簡介／注意事項" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="evDesc" placeholder="${esc(t('evDescPh'))}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
           <div class="sm:col-span-2 flex justify-end">
-            <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">儲存活動</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">${esc(t('saveEventBtn'))}</button>
           </div>
         </form>
 
@@ -999,7 +1048,7 @@
                 <div class="space-y-2">
                   <div class="flex items-start justify-between gap-2">
                     <span class="stamp-badge inline-block text-xs px-2 py-0.5 rounded text-[#D4725B] font-semibold">${esc(ev.period)}</span>
-                    <button type="button" data-del-ev="${esc(ev.id)}" class="del-ev text-xs text-[#9BA09B] hover:text-[#C05246] cursor-pointer" title="刪除活動">✕</button>
+                    <button type="button" data-del-ev="${esc(ev.id)}" class="del-ev text-xs text-[#9BA09B] hover:text-[#C05246] cursor-pointer">✕</button>
                   </div>
                   <h3 class="text-sm font-bold">${esc(ev.title)}</h3>
                   <div class="text-xs text-[#6B726E]">📍 ${esc(ev.area)}</div>
@@ -1009,7 +1058,7 @@
                   linkedPoi
                     ? `
                   <div class="pt-2 border-t border-[#EFE8DA]">
-                    <button type="button" data-poi="${esc(linkedPoi.id)}" class="ev-poi text-xs text-[#3B6E8C] font-medium hover:underline cursor-pointer">🔗 相關 POI：${esc(linkedPoi.name)}</button>
+                    <button type="button" data-poi="${esc(linkedPoi.id)}" class="ev-poi text-xs text-[#3B6E8C] font-medium hover:underline cursor-pointer">${esc(t('relatedPoiBtn', { name: linkedPoi.name }))}</button>
                   </div>
                 `
                     : ''
@@ -1030,27 +1079,27 @@
           method: 'POST',
           body: JSON.stringify({
             title: document.getElementById('evTitle').value.trim(),
-            period: document.getElementById('evPeriod').value.trim() || '待定',
-            area: document.getElementById('evArea').value.trim() || '待定',
+            period: document.getElementById('evPeriod').value.trim() || 'TBD',
+            area: document.getElementById('evArea').value.trim() || 'TBD',
             poiId: document.getElementById('evPoi').value,
             desc: document.getElementById('evDesc').value.trim(),
           }),
         });
         state.events.unshift(res.item);
         renderEvents();
-        showToast('已新增活動');
+        showToast(t('toastEventAdded'));
       } catch (err) {
         showToast(err.message, true);
       }
     };
     container.querySelectorAll('.del-ev').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('確定要刪除呢個活動？')) return;
+        if (!confirm(t('confirmDeleteEvent'))) return;
         try {
           await api(`/api/events/${encodeURIComponent(b.dataset.delEv)}`, { method: 'DELETE' });
           state.events = state.events.filter((x) => x.id !== b.dataset.delEv);
           renderEvents();
-          showToast('已刪除活動');
+          showToast(t('toastEventDeleted'));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -1071,28 +1120,28 @@
             <div class="flex flex-wrap gap-1.5">
               ${allTags
                 .map(
-                  (t) => `
-                <button type="button" data-pt="${esc(t)}" class="pt-btn px-3 py-1 rounded-full text-xs border cursor-pointer ${
-                  ui.postTagFilter === t ? 'bg-[#EBF1EC] border-[#5F8575] text-[#2F4D3F] font-semibold' : 'bg-[#FAF6EE] border-[#D8CFC0] text-[#6B726E]'
-                }">#${esc(t)}</button>
+                  (tag) => `
+                <button type="button" data-pt="${esc(tag)}" class="pt-btn px-3 py-1 rounded-full text-xs border cursor-pointer ${
+                  ui.postTagFilter === tag ? 'bg-[#EBF1EC] border-[#5F8575] text-[#2F4D3F] font-semibold' : 'bg-[#FAF6EE] border-[#D8CFC0] text-[#6B726E]'
+                }">#${esc(tag === '全部' ? t('filterAll') : tag)}</button>
               `
                 )
                 .join('')}
             </div>
-            <button id="toggleAddPostBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">＋ 貼上網站貼文</button>
+            <button id="toggleAddPostBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">${esc(t('addPostBtn'))}</button>
           </div>
 
           <form id="addPostBox" class="hidden pt-3 border-t border-[#EFE8DA] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <input id="wpTitle" required placeholder="貼文標題 *" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-            <input id="wpUrl" required placeholder="貼文網址（IG / YouTube / Blog / Threads）*" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-            <input id="wpTags" placeholder="Tags（用逗號分隔）" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="wpTitle" required placeholder="${esc(t('postTitlePh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="wpUrl" required placeholder="${esc(t('postUrlPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="wpTags" placeholder="${esc(t('postTagsPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
             <select id="wpPoi" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-              <option value="">（可選）關聯至現有 POI...</option>
+              <option value="">${esc(t('linkPoiOpt'))}</option>
               ${state.pois.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}
             </select>
-            <input id="wpNote" placeholder="重點摘要 / 備註" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="wpNote" placeholder="${esc(t('postNotePh'))}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
             <div class="sm:col-span-2 flex justify-end">
-              <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">收藏貼文</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">${esc(t('savePostBtn'))}</button>
             </div>
           </form>
         </div>
@@ -1105,9 +1154,9 @@
               <article class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-2xl p-4 space-y-2.5 shadow-xs">
                 <div class="flex items-start justify-between gap-2">
                   <div class="flex flex-wrap gap-1.5">
-                    ${(post.tags || []).map((t) => `<span class="washi-tag text-xs px-2 py-0.5 rounded-r-md">#${esc(t)}</span>`).join('')}
+                    ${(post.tags || []).map((tag) => `<span class="washi-tag text-xs px-2 py-0.5 rounded-r-md">#${esc(tag)}</span>`).join('')}
                   </div>
-                  <button type="button" data-del-post="${esc(post.id)}" class="del-post text-xs text-[#9BA09B] hover:text-[#C05246] cursor-pointer" title="刪除貼文">✕</button>
+                  <button type="button" data-del-post="${esc(post.id)}" class="del-post text-xs text-[#9BA09B] hover:text-[#C05246] cursor-pointer">✕</button>
                 </div>
                 <h3 class="text-sm font-bold">
                   <a href="${safeUrl(post.url)}" target="_blank" rel="noopener noreferrer" class="text-[#2C3333] hover:text-[#3B6E8C] underline decoration-[#D8CFC0]">${esc(post.title)} ↗</a>
@@ -1117,7 +1166,7 @@
                   linked
                     ? `
                   <div class="pt-2 border-t border-[#EFE8DA]">
-                    <button type="button" data-poi="${esc(linked.id)}" class="post-poi text-xs text-[#3B6E8C] font-medium hover:underline cursor-pointer">📍 打開關聯 POI：${esc(linked.name)}</button>
+                    <button type="button" data-poi="${esc(linked.id)}" class="post-poi text-xs text-[#3B6E8C] font-medium hover:underline cursor-pointer">${esc(t('openRelatedPoi', { name: linked.name }))}</button>
                   </div>
                 `
                     : ''
@@ -1151,26 +1200,26 @@
           body: JSON.stringify({
             title: document.getElementById('wpTitle').value.trim(),
             url: document.getElementById('wpUrl').value.trim(),
-            tags: tags.length ? tags : ['靈感'],
+            tags: tags.length ? tags : ['Ideas'],
             poiId: document.getElementById('wpPoi').value,
             note: document.getElementById('wpNote').value.trim(),
           }),
         });
         state.posts.unshift(res.item);
         renderPosts();
-        showToast('已收藏貼文');
+        showToast(t('toastPostAdded'));
       } catch (err) {
         showToast(err.message, true);
       }
     };
     container.querySelectorAll('.del-post').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('確定要刪除呢條貼文？')) return;
+        if (!confirm(t('confirmDeletePost'))) return;
         try {
           await api(`/api/posts/${encodeURIComponent(b.dataset.delPost)}`, { method: 'DELETE' });
           state.posts = state.posts.filter((x) => x.id !== b.dataset.delPost);
           renderPosts();
-          showToast('已刪除貼文');
+          showToast(t('toastPostDeleted'));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -1185,34 +1234,34 @@
       <div class="space-y-4">
         <div class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-3xl p-4 flex flex-wrap items-center justify-between gap-2 shadow-sm">
           <div>
-            <h2 class="text-sm sm:text-base font-bold">🧾 團體訂單整理（機票・酒店・租車・門票・訂座）</h2>
-            <p class="text-xs text-[#6B726E]">集中記錄確認編號、預訂人、日期時間同預訂連結，方便大家隨時翻查。</p>
+            <h2 class="text-sm sm:text-base font-bold">${esc(t('bkHeading'))}</h2>
+            <p class="text-xs text-[#6B726E]">${esc(t('bkSubtitle'))}</p>
           </div>
-          <button id="toggleAddBkBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">＋ 新增訂單</button>
+          <button id="toggleAddBkBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">${esc(t('addBkBtn'))}</button>
         </div>
 
         <form id="addBkBox" class="hidden bg-[#FFFDF9] border border-[#E2D9C8] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <select id="bkType" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-            <option value="機票">✈️ 機票</option>
-            <option value="酒店">🏨 酒店</option>
-            <option value="租車">🚗 租車</option>
-            <option value="門票/活動">🎟️ 門票/活動</option>
-            <option value="餐廳訂座">🥩 餐廳訂座</option>
+            <option value="機票">✈️ ${esc(t('bkTypeFlight'))}</option>
+            <option value="酒店">🏨 ${esc(t('bkTypeHotel'))}</option>
+            <option value="租車">🚗 ${esc(t('bkTypeCar'))}</option>
+            <option value="門票/活動">🎟️ ${esc(t('bkTypeTicket'))}</option>
+            <option value="餐廳訂座">🥩 ${esc(t('bkTypeDining'))}</option>
           </select>
-          <input id="bkTitle" required placeholder="訂單項目名稱 *" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="bkDt" placeholder="日期 / 時間" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="bkOwner" placeholder="負責訂購人" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="bkTitle" required placeholder="${esc(t('bkTitlePh'))}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="bkDt" placeholder="${esc(t('bkDtPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="bkOwner" placeholder="${esc(t('bkOwnerPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
           <select id="bkStatus" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-            <option value="已確認">✅ 已確認</option>
-            <option value="待訂">⏳ 待訂</option>
-            <option value="已取消">❌ 已取消</option>
+            <option value="已確認">✅ ${esc(t('bkStatusConfirmed'))}</option>
+            <option value="待訂">⏳ ${esc(t('bkStatusPending'))}</option>
+            <option value="已取消">❌ ${esc(t('bkStatusCancelled'))}</option>
           </select>
-          <input id="bkRef" placeholder="確認編號 (Ref No.)" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="bkCost" placeholder="總價 / 人均參考" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="bkUrl" placeholder="訂單連結 / 憑證 URL（可留空）" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="bkNote" placeholder="備註" class="sm:col-span-3 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="bkRef" placeholder="${esc(t('bkRefPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="bkCost" placeholder="${esc(t('bkCostPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="bkUrl" placeholder="${esc(t('bkUrlPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="bkNote" placeholder="${esc(t('bkNotePh'))}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
           <div class="sm:col-span-3 flex justify-end">
-            <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">加入訂單</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">${esc(t('saveBkBtn'))}</button>
           </div>
         </form>
 
@@ -1228,21 +1277,21 @@
               return `
               <article class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-2xl p-4 space-y-2 shadow-xs text-xs">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="washi-tag px-2 py-0.5 rounded-r-md font-medium">${esc(bk.type)}</span>
+                  <span class="washi-tag px-2 py-0.5 rounded-r-md font-medium">${esc(tVal(bk.type))}</span>
                   <div class="flex items-center gap-2">
-                    <button type="button" data-bk-status="${esc(bk.id)}" class="bk-status-btn px-2 py-0.5 rounded-full font-semibold cursor-pointer ${badgeColor}" title="點擊切換狀態">${esc(bk.status)}</button>
-                    <button type="button" data-del-bk="${esc(bk.id)}" class="del-bk text-[#9BA09B] hover:text-[#C05246] cursor-pointer" title="刪除訂單">✕</button>
+                    <button type="button" data-bk-status="${esc(bk.id)}" class="bk-status-btn px-2 py-0.5 rounded-full font-semibold cursor-pointer ${badgeColor}" title="${esc(t('bkToggleStatusTitle'))}">${esc(tVal(bk.status))}</button>
+                    <button type="button" data-del-bk="${esc(bk.id)}" class="del-bk text-[#9BA09B] hover:text-[#C05246] cursor-pointer">✕</button>
                   </div>
                 </div>
                 <h3 class="text-sm font-bold text-[#2C3333]">${esc(bk.title)}</h3>
                 <div class="grid grid-cols-2 gap-1.5 text-[#5C6460]">
                   <div>🗓️ ${esc(bk.datetime || '—')}</div>
-                  <div>👤 負責：${esc(bk.owner || '—')}</div>
+                  <div>👤 ${esc(t('bkOwnerLabel'))}${esc(bk.owner || '—')}</div>
                   <div>🔖 Ref：<code class="font-mono">${esc(bk.ref || '—')}</code></div>
-                  <div>💴 費用：${esc(bk.cost || '—')}</div>
+                  <div>💴 ${esc(t('bkCostLabel'))}${esc(bk.cost || '—')}</div>
                 </div>
                 ${bk.note ? `<p class="text-[#6B726E] pt-1">${esc(bk.note)}</p>` : ''}
-                ${bk.url ? `<div class="pt-1"><a href="${safeUrl(bk.url)}" target="_blank" rel="noopener noreferrer" class="text-[#3B6E8C] font-medium hover:underline">🔗 開啟訂單連結 ↗</a></div>` : ''}
+                ${bk.url ? `<div class="pt-1"><a href="${safeUrl(bk.url)}" target="_blank" rel="noopener noreferrer" class="text-[#3B6E8C] font-medium hover:underline">${esc(t('bkOpenLink'))}</a></div>` : ''}
               </article>
             `;
             })
@@ -1271,7 +1320,7 @@
         });
         state.bookings.unshift(res.item);
         renderBookings();
-        showToast('已新增訂單');
+        showToast(t('toastBkAdded'));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -1296,12 +1345,12 @@
     });
     container.querySelectorAll('.del-bk').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('確定要刪除呢張訂單？')) return;
+        if (!confirm(t('confirmDeleteBk'))) return;
         try {
           await api(`/api/bookings/${encodeURIComponent(b.dataset.delBk)}`, { method: 'DELETE' });
           state.bookings = state.bookings.filter((x) => x.id !== b.dataset.delBk);
           renderBookings();
-          showToast('已刪除訂單');
+          showToast(t('toastBkDeleted'));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -1316,17 +1365,17 @@
       <div class="space-y-4">
         <div class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-3xl p-4 flex flex-wrap items-center justify-between gap-2 shadow-sm">
           <div>
-            <h2 class="text-sm sm:text-base font-bold">💬 待傾問題投票區</h2>
-            <p class="text-xs text-[#6B726E]">每人都可以投選心水方案，撳多次同一個選項即可取消。</p>
+            <h2 class="text-sm sm:text-base font-bold">${esc(t('pollHeading'))}</h2>
+            <p class="text-xs text-[#6B726E]">${esc(t('pollSubtitle'))}</p>
           </div>
-          <button id="toggleAddPollBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">＋ 新增問題</button>
+          <button id="toggleAddPollBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">${esc(t('addPollBtn'))}</button>
         </div>
 
         <form id="addPollBox" class="hidden bg-[#FFFDF9] border border-[#E2D9C8] rounded-2xl p-4 grid grid-cols-1 gap-3 text-xs">
-          <input id="pollTitle" required placeholder="問題標題 *" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <textarea id="pollOptions" rows="3" required placeholder="每行一個選項（最少 2 行）" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]"></textarea>
+          <input id="pollTitle" required placeholder="${esc(t('pollTitlePh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <textarea id="pollOptions" rows="3" required placeholder="${esc(t('pollOptionsPh'))}" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]"></textarea>
           <div class="flex justify-end">
-            <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">新增投票</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer">${esc(t('savePollBtn'))}</button>
           </div>
         </form>
 
@@ -1339,7 +1388,7 @@
               <div class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-2xl p-4 space-y-3 shadow-xs">
                 <div class="flex items-start justify-between gap-2">
                   <h3 class="text-sm font-bold">${esc(q.title)}</h3>
-                  <button type="button" data-del-poll="${esc(q.id)}" class="del-poll text-xs text-[#9BA09B] hover:text-[#C05246] cursor-pointer" title="刪除問題">✕</button>
+                  <button type="button" data-del-poll="${esc(q.id)}" class="del-poll text-xs text-[#9BA09B] hover:text-[#C05246] cursor-pointer">✕</button>
                 </div>
                 <div class="space-y-2">
                   ${(q.options || [])
@@ -1379,7 +1428,7 @@
         .map((s) => s.trim())
         .filter(Boolean);
       if (options.length < 2) {
-        showToast('請輸入最少 2 個選項', true);
+        showToast(t('toastPollMinOpts'), true);
         return;
       }
       try {
@@ -1393,19 +1442,19 @@
         });
         state.polls.unshift(res.item);
         renderPolls();
-        showToast('已新增問題');
+        showToast(t('toastPollAdded'));
       } catch (err) {
         showToast(err.message, true);
       }
     };
     container.querySelectorAll('.del-poll').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('確定要刪除呢條問題？')) return;
+        if (!confirm(t('confirmDeletePoll'))) return;
         try {
           await api(`/api/polls/${encodeURIComponent(b.dataset.delPoll)}`, { method: 'DELETE' });
           state.polls = state.polls.filter((x) => x.id !== b.dataset.delPoll);
           renderPolls();
-          showToast('已刪除問題');
+          showToast(t('toastPollDeleted'));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -1446,7 +1495,7 @@
       <div class="flex items-start justify-between gap-3">
         <div class="space-y-1">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="washi-tag text-xs px-2 py-0.5 rounded-r-md font-medium">${esc(p.category)} · ${esc(p.area)}</span>
+            <span class="washi-tag text-xs px-2 py-0.5 rounded-r-md font-medium">${esc(tVal(p.category))} · ${esc(p.area)}</span>
             ${p.fromMaps ? `<span class="text-xs px-2 py-0.5 rounded-full bg-[#EBF1EC] text-[#3E5F4E] font-medium">📍 Maps Shared List</span>` : ''}
           </div>
           <h2 class="text-lg font-bold text-[#2C3333]">${esc(p.name)}</h2>
@@ -1457,24 +1506,24 @@
       <p class="text-xs text-[#4B524E] leading-relaxed">${esc(p.desc)}</p>
 
       <div class="bg-[#FAF6EE] border border-[#E2D9C8] rounded-2xl p-3 text-xs space-y-1.5">
-        <div>🕒 <strong>開放時間：</strong>${esc(p.hours || '未填寫')}</div>
-        <div class="${p.closed?.includes('⚠️') ? 'text-[#C05246] font-semibold' : ''}">🗓️ <strong>定休日：</strong>${esc(p.closed || '未填寫')}</div>
+        <div>🕒 <strong>${esc(t('modalOpenHours'))}</strong>${esc(p.hours || t('hoursUnknown'))}</div>
+        <div class="${p.closed?.includes('⚠️') ? 'text-[#C05246] font-semibold' : ''}">🗓️ <strong>${esc(t('modalClosedDay'))}</strong>${esc(p.closed || t('hoursUnknown'))}</div>
       </div>
 
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-[#2C3333]">🔗 相關網站 & Google Maps</span>
-          <button id="toggleEditPoiLinks" type="button" class="text-xs text-[#3B6E8C] hover:underline cursor-pointer">✏️ 修正連結 / 開放時間</button>
+          <span class="text-xs font-bold text-[#2C3333]">${esc(t('modalLinksHeading'))}</span>
+          <button id="toggleEditPoiLinks" type="button" class="text-xs text-[#3B6E8C] hover:underline cursor-pointer">${esc(t('modalEditLinksBtn'))}</button>
         </div>
         <div class="flex flex-wrap gap-2">
           <a href="${getGoogleMapsLink(p)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium">
-            📍 在 Google Maps 打開（可儲存到 Shared List）↗
+            ${esc(t('modalOpenMapsBtn'))}
           </a>
           ${sLinks
             .map(
               (l) => `
             <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-[#F3EDE0] text-[#4B524E] text-xs font-medium">
-              ${esc(l.label)} ${l.manual ? '' : '(自動搜尋)'} ↗
+              ${esc(l.label)} ${l.manual ? '' : esc(t('autoSearchTag'))} ↗
             </a>
           `
             )
@@ -1482,52 +1531,52 @@
         </div>
 
         <form id="editPoiMetaForm" class="hidden pt-2 border-t border-[#EFE8DA] space-y-2 text-xs">
-          <input id="epName" value="${esc(p.name || '')}" placeholder="地點名稱" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="epHours" value="${esc(p.hours || '')}" placeholder="開放時間" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="epClosed" value="${esc(p.closed || '')}" placeholder="定休日" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
-          <input id="epMaps" value="${esc(p.mapsUrl || '')}" placeholder="Google Maps 專屬網址（留空則自動搜尋）" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
-          ${p.category === '餐廳' ? `<input id="epTabelog" value="${esc(p.specialLinks?.tabelog || '')}" placeholder="餐廳專頁網址（留空則自動搜尋）" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />` : ''}
+          <input id="epName" value="${esc(p.name || '')}" placeholder="${esc(t('modalNamePh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="epHours" value="${esc(p.hours || '')}" placeholder="${esc(t('modalHoursPh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="epClosed" value="${esc(p.closed || '')}" placeholder="${esc(t('modalClosedPh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="epMaps" value="${esc(p.mapsUrl || '')}" placeholder="${esc(t('modalMapsPh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
+          ${p.category === '餐廳' ? `<input id="epTabelog" value="${esc(p.specialLinks?.tabelog || '')}" placeholder="${esc(t('modalRestPh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />` : ''}
           ${
             p.category === '酒店'
               ? `
-            <input id="epBooking" value="${esc(p.specialLinks?.booking || '')}" placeholder="Booking.com 網址" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
-            <input id="epJalan" value="${esc(p.specialLinks?.jalan || '')}" placeholder="Jalan 網址" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
-            <input id="epAgoda" value="${esc(p.specialLinks?.agoda || '')}" placeholder="Agoda 網址" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="epBooking" value="${esc(p.specialLinks?.booking || '')}" placeholder="${esc(t('modalBookingPh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="epJalan" value="${esc(p.specialLinks?.jalan || '')}" placeholder="${esc(t('modalJalanPh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="epAgoda" value="${esc(p.specialLinks?.agoda || '')}" placeholder="${esc(t('modalAgodaPh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
           `
               : ''
           }
-          <input id="epOfficial" value="${esc(p.specialLinks?.official || '')}" placeholder="官方網站網址（可選）" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
+          <input id="epOfficial" value="${esc(p.specialLinks?.official || '')}" placeholder="${esc(t('modalOfficialPh'))}" class="w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#D8CFC0]" />
           <div class="flex items-center justify-between pt-1">
-            <button type="button" id="deletePoiBtn" class="px-3 py-1.5 rounded-lg border border-[#D8CFC0] text-[#C05246] cursor-pointer">🗑️ 刪除此地點</button>
-            <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#5F8575] text-white font-medium cursor-pointer">儲存修正</button>
+            <button type="button" id="deletePoiBtn" class="px-3 py-1.5 rounded-lg border border-[#D8CFC0] text-[#C05246] cursor-pointer">${esc(t('modalDeletePoiBtn'))}</button>
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#5F8575] text-white font-medium cursor-pointer">${esc(t('modalSaveEditBtn'))}</button>
           </div>
         </form>
       </div>
 
       <div class="pt-3 border-t border-[#EFE8DA] flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2 text-xs">
-          <span class="font-semibold">📅 加入行程：</span>
+          <span class="font-semibold">${esc(t('modalAssignLabel'))}</span>
           <select id="modalSlotSelect" class="px-2.5 py-1.5 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs cursor-pointer">
-            <option value="candidate" ${slot.key === 'candidate' ? 'selected' : ''}>候選（未排入）</option>
-            <option value="unscheduled" ${slot.key === 'unscheduled' ? 'selected' : ''}>📌 待安排欄位</option>
+            <option value="candidate" ${slot.key === 'candidate' ? 'selected' : ''}>${esc(t('modalCandidateOpt'))}</option>
+            <option value="unscheduled" ${slot.key === 'unscheduled' ? 'selected' : ''}>${esc(t('modalUnschedOpt'))}</option>
             ${days
               .flatMap((d) => [
-                `<option value="${esc(d.key)}:am" ${slot.key === `${d.key}:am` ? 'selected' : ''}>${esc(d.short)} 🌅 上晝重點</option>`,
-                `<option value="${esc(d.key)}:pm" ${slot.key === `${d.key}:pm` ? 'selected' : ''}>${esc(d.short)} ☀️ 下晝重點</option>`,
-                `<option value="${esc(d.key)}:nearby" ${slot.key === `${d.key}:nearby` ? 'selected' : ''}>${esc(d.short)} 🌿 附近參考</option>`,
+                `<option value="${esc(d.key)}:am" ${slot.key === `${d.key}:am` ? 'selected' : ''}>${esc(t('slotOptAm', { day: d.short }))}</option>`,
+                `<option value="${esc(d.key)}:pm" ${slot.key === `${d.key}:pm` ? 'selected' : ''}>${esc(t('slotOptPm', { day: d.short }))}</option>`,
+                `<option value="${esc(d.key)}:nearby" ${slot.key === `${d.key}:nearby` ? 'selected' : ''}>${esc(t('slotOptNearby', { day: d.short }))}</option>`,
               ])
               .join('')}
           </select>
         </div>
         <div class="flex gap-1.5 text-xs">
-          <button type="button" data-mv="love" class="mv-btn px-2.5 py-1 rounded-lg border cursor-pointer ${myVote === 'love' ? 'bg-[#D4725B] text-white border-[#D4725B]' : 'bg-[#FAF6EE] border-[#D8CFC0]'}">❤️ 必去 ${loves.length ? `(${esc(loves.join(', '))})` : ''}</button>
-          <button type="button" data-mv="ok" class="mv-btn px-2.5 py-1 rounded-lg border cursor-pointer ${myVote === 'ok' ? 'bg-[#5F8575] text-white border-[#5F8575]' : 'bg-[#FAF6EE] border-[#D8CFC0]'}">👌 OK</button>
+          <button type="button" data-mv="love" class="mv-btn px-2.5 py-1 rounded-lg border cursor-pointer ${myVote === 'love' ? 'bg-[#D4725B] text-white border-[#D4725B]' : 'bg-[#FAF6EE] border-[#D8CFC0]'}">${esc(t('voteLove'))} ${loves.length ? `(${esc(loves.join(', '))})` : ''}</button>
+          <button type="button" data-mv="ok" class="mv-btn px-2.5 py-1 rounded-lg border cursor-pointer ${myVote === 'ok' ? 'bg-[#5F8575] text-white border-[#5F8575]' : 'bg-[#FAF6EE] border-[#D8CFC0]'}">${esc(t('voteOk'))}</button>
           <button type="button" data-mv="skip" class="mv-btn px-2.5 py-1 rounded-lg border cursor-pointer ${myVote === 'skip' ? 'bg-[#6B726E] text-white border-[#6B726E]' : 'bg-[#FAF6EE] border-[#D8CFC0]'}">⏭️</button>
         </div>
       </div>
 
       <div class="pt-3 border-t border-[#EFE8DA] space-y-2.5">
-        <h3 class="text-xs font-bold text-[#2C3333]">💬 旅伴註解 / 留言</h3>
+        <h3 class="text-xs font-bold text-[#2C3333]">${esc(t('commentsHeading'))}</h3>
         <div class="space-y-1.5 max-h-40 overflow-y-auto">
           ${
             p.comments && p.comments.length
@@ -1550,12 +1599,12 @@
                 `;
                   })
                   .join('')
-              : `<p class="text-xs text-[#8C928E]">未有留言，用目前身分（${esc(getBuddy(state.currentBuddy).name)}）寫低你嘅睇法啦！</p>`
+              : `<p class="text-xs text-[#8C928E]">${esc(t('commentsEmpty', { name: getBuddy(state.currentBuddy).name }))}</p>`
           }
         </div>
         <form id="commentForm" class="flex gap-2">
-          <input id="commentInput" placeholder="以 ${esc(getBuddy(state.currentBuddy).name)} 身分留言..." class="flex-1 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs" />
-          <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">發佈</button>
+          <input id="commentInput" placeholder="${esc(t('commentInputPh', { name: getBuddy(state.currentBuddy).name }))}" class="flex-1 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0] text-xs" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">${esc(t('commentSubmitBtn'))}</button>
         </form>
       </div>
     `;
@@ -1593,7 +1642,7 @@
         });
         const idx = state.pois.findIndex((x) => x.id === p.id);
         if (idx >= 0) state.pois[idx] = res.poi;
-        showToast('已儲存修正');
+        showToast(t('toastSavedEdit'));
         openPoiModal(p.id);
       } catch (err) {
         showToast(err.message, true);
@@ -1601,12 +1650,12 @@
     };
 
     document.getElementById('deletePoiBtn').onclick = async () => {
-      if (!confirm(`確定要刪除「${p.name}」？`)) return;
+      if (!confirm(t('confirmDeletePoi', { name: p.name }))) return;
       try {
         await api(`/api/pois/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
         state.pois = state.pois.filter((x) => x.id !== p.id);
         await refreshState({ silent: true });
-        showToast('已刪除地點');
+        showToast(t('toastDeletedPoi'));
         close();
       } catch (err) {
         showToast(err.message, true);
@@ -1621,7 +1670,7 @@
           body: JSON.stringify({ poiId: p.id, targetSlot: val }),
         });
         state.itinerary = res.itinerary;
-        showToast('已更新行程編排');
+        showToast(t('toastItinUpdated'));
         openPoiModal(p.id);
       } catch (err) {
         showToast(err.message, true);
@@ -1682,7 +1731,7 @@
     const el = document.getElementById('syncLogsList');
     if (!el) return;
     if (!logs || !logs.length) {
-      el.innerHTML = `<p class="text-[#8C928E]">暫無同步記錄</p>`;
+      el.innerHTML = `<p class="text-[#8C928E]">${esc(t('syncLogsEmpty'))}</p>`;
       return;
     }
     el.innerHTML = logs
@@ -1703,11 +1752,15 @@
   function renderTodos() {
     renderTabBadges();
     const todos = Array.isArray(state.todos) ? state.todos : [];
-    const doneCount = todos.filter((t) => t.done).length;
-    const filters = ['全部', '未完成', '已完成'];
-    const list = todos.filter((t) => {
-      if (ui.todoFilter === '未完成') return !t.done;
-      if (ui.todoFilter === '已完成') return Boolean(t.done);
+    const doneCount = todos.filter((x) => x.done).length;
+    const filters = [
+      { key: '全部', label: t('todoFilterAll') },
+      { key: '未完成', label: t('todoFilterPending') },
+      { key: '已完成', label: t('todoFilterDone') },
+    ];
+    const list = todos.filter((x) => {
+      if (ui.todoFilter === '未完成') return !x.done;
+      if (ui.todoFilter === '已完成') return Boolean(x.done);
       return true;
     });
 
@@ -1717,40 +1770,40 @@
         <div class="bg-[#FFFDF9] border border-[#E2D9C8] rounded-3xl p-4 space-y-3 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm sm:text-base font-bold">✅ 待辦事項（To-Do Checklist）</h2>
-              <p class="text-xs text-[#6B726E]">記錄行前準備、訂位提醒同要買嘅嘢，完成進度：<strong>${doneCount} / ${todos.length}</strong></p>
+              <h2 class="text-sm sm:text-base font-bold">${esc(t('todoHeading'))}</h2>
+              <p class="text-xs text-[#6B726E]">${esc(t('todoSubtitle'))}<strong>${doneCount} / ${todos.length}</strong></p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <div class="flex gap-1.5">
                 ${filters
                   .map(
                     (f) => `
-                  <button type="button" data-tf="${f}" class="tf-btn px-2.5 py-1 rounded-full text-xs border cursor-pointer ${
-                    ui.todoFilter === f ? 'bg-[#EBF1EC] border-[#5F8575] text-[#2F4D3F] font-semibold' : 'bg-[#FAF6EE] border-[#D8CFC0] text-[#6B726E]'
-                  }">${f}</button>
+                  <button type="button" data-tf="${f.key}" class="tf-btn px-2.5 py-1 rounded-full text-xs border cursor-pointer ${
+                    ui.todoFilter === f.key ? 'bg-[#EBF1EC] border-[#5F8575] text-[#2F4D3F] font-semibold' : 'bg-[#FAF6EE] border-[#D8CFC0] text-[#6B726E]'
+                  }">${esc(f.label)}</button>
                 `
                   )
                   .join('')}
               </div>
-              <button id="toggleAddTodoBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">＋ 新增待辦</button>
+              <button id="toggleAddTodoBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#3B6E8C] text-white text-xs font-medium cursor-pointer">${esc(t('addTodoBtn'))}</button>
             </div>
           </div>
 
           <form id="addTodoBox" class="hidden pt-3 border-t border-[#EFE8DA] grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-            <input id="tdTitle" required placeholder="待辦事項內容 *" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="tdTitle" required placeholder="${esc(t('todoTitlePh'))}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
             <select id="tdCat" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-              <option value="行前準備">🧳 行前準備</option>
-              <option value="預訂事項">📅 預訂事項</option>
-              <option value="採購清單">🛍️ 採購清單</option>
-              <option value="其他">📌 其他</option>
+              <option value="行前準備">🧳 ${esc(t('todoCatPrep'))}</option>
+              <option value="預訂事項">📅 ${esc(t('todoCatBooking'))}</option>
+              <option value="採購清單">🛍️ ${esc(t('todoCatShop'))}</option>
+              <option value="其他">📌 ${esc(t('todoCatOther'))}</option>
             </select>
             <select id="tdOwner" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-              <option value="全員">👥 全員</option>
+              <option value="全員">👥 ${esc(t('todoOwnerAll'))}</option>
               ${(state.buddies || []).map((b) => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join('')}
             </select>
-            <input id="tdDue" placeholder="期限 / 備註（如：出發前 2 星期）" class="sm:col-span-3 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+            <input id="tdDue" placeholder="${esc(t('todoDuePh'))}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
             <div class="flex justify-end">
-              <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer w-full sm:w-auto">加入清單</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#5F8575] text-white font-medium cursor-pointer w-full sm:w-auto">${esc(t('todoAddSubmit'))}</button>
             </div>
           </form>
         </div>
@@ -1766,18 +1819,18 @@
                       return `
                         <form data-edit-td-form="${esc(td.id)}" class="edit-td-form bg-[#FFFDF9] border-2 border-[#3B6E8C] rounded-2xl p-4 space-y-3 text-xs shadow-xs">
                           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                            <input name="title" required value="${esc(td.title || '')}" placeholder="待辦事項內容 *" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+                            <input name="title" required value="${esc(td.title || '')}" placeholder="${esc(t('todoTitlePh'))}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
                             <select name="category" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-                              ${cats.map((c) => `<option value="${c}" ${td.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                              ${cats.map((c) => `<option value="${c}" ${td.category === c ? 'selected' : ''}>${esc(tVal(c))}</option>`).join('')}
                             </select>
                             <select name="owner" class="px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]">
-                              ${owners.map((o) => `<option value="${esc(o)}" ${td.owner === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+                              ${owners.map((o) => `<option value="${esc(o)}" ${td.owner === o ? 'selected' : ''}>${esc(tVal(o))}</option>`).join('')}
                             </select>
-                            <input name="due" value="${esc(td.due || '')}" placeholder="期限 / 備註（如：出發前 2 星期）" class="sm:col-span-4 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
+                            <input name="due" value="${esc(td.due || '')}" placeholder="${esc(t('todoDuePh'))}" class="sm:col-span-4 px-3 py-2 rounded-xl bg-[#FAF6EE] border border-[#D8CFC0]" />
                           </div>
                           <div class="flex justify-end gap-2">
-                            <button type="button" class="cancel-edit-td px-3 py-1.5 rounded-xl border border-[#D8CFC0] text-xs cursor-pointer">取消</button>
-                            <button type="submit" class="px-4 py-1.5 rounded-xl bg-[#5F8575] text-white text-xs font-medium cursor-pointer">儲存修改</button>
+                            <button type="button" class="cancel-edit-td px-3 py-1.5 rounded-xl border border-[#D8CFC0] text-xs cursor-pointer">${esc(t('cancelBtn'))}</button>
+                            <button type="submit" class="px-4 py-1.5 rounded-xl bg-[#5F8575] text-white text-xs font-medium cursor-pointer">${esc(t('saveChangesBtn'))}</button>
                           </div>
                         </form>
                       `;
@@ -1789,21 +1842,21 @@
                       <div class="min-w-0 space-y-1">
                         <div class="text-sm font-semibold ${td.done ? 'line-through text-[#8C928E]' : 'text-[#2C3333]'}">${esc(td.title)}</div>
                         <div class="flex flex-wrap items-center gap-2 text-xs text-[#6B726E]">
-                          ${td.category ? `<span class="washi-tag px-2 py-0.5 rounded-r-md">${esc(td.category)}</span>` : ''}
-                          ${td.owner ? `<span>👤 ${esc(td.owner)}</span>` : ''}
+                          ${td.category ? `<span class="washi-tag px-2 py-0.5 rounded-r-md">${esc(tVal(td.category))}</span>` : ''}
+                          ${td.owner ? `<span>👤 ${esc(tVal(td.owner))}</span>` : ''}
                           ${td.due ? `<span>🗓️ ${esc(td.due)}</span>` : ''}
                         </div>
                       </div>
                     </label>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      <button type="button" data-edit-td="${esc(td.id)}" class="edit-td text-xs px-2 py-1 rounded-lg bg-[#F3EDE0] text-[#4B524E] hover:opacity-85 cursor-pointer" title="修改待辦">✏️</button>
-                      <button type="button" data-del-td="${esc(td.id)}" class="del-td text-xs text-[#9BA09B] hover:text-[#C05246] cursor-pointer px-1" title="刪除待辦">✕</button>
+                      <button type="button" data-edit-td="${esc(td.id)}" class="edit-td text-xs px-2 py-1 rounded-lg bg-[#F3EDE0] text-[#4B524E] hover:opacity-85 cursor-pointer">✏️</button>
+                      <button type="button" data-del-td="${esc(td.id)}" class="del-td text-xs text-[#9BA09B] hover:text-[#C05246] cursor-pointer px-1">✕</button>
                     </div>
                   </div>
                 `;
                   })
                   .join('')
-              : `<div class="bg-[#FFFDF9] border border-dashed border-[#D8CFC0] rounded-2xl py-8 text-center text-xs text-[#8C928E]">暫時未有符合條件嘅待辦事項</div>`
+              : `<div class="bg-[#FFFDF9] border border-dashed border-[#D8CFC0] rounded-2xl py-8 text-center text-xs text-[#8C928E]">${esc(t('todoEmpty'))}</div>`
           }
         </div>
       </div>
@@ -1832,7 +1885,7 @@
         if (!Array.isArray(state.todos)) state.todos = [];
         state.todos.unshift(res.item);
         renderTodos();
-        showToast('已新增待辦事項');
+        showToast(t('toastTodoAdded'));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -1871,7 +1924,7 @@
           Object.assign(td, res.item);
           ui.editingTodoId = null;
           renderTodos();
-          showToast('已更新待辦事項');
+          showToast(t('toastTodoUpdated'));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -1897,13 +1950,13 @@
     });
     container.querySelectorAll('.del-td').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('確定要刪除呢項待辦？')) return;
+        if (!confirm(t('confirmDeleteTodo'))) return;
         try {
           await api(`/api/todos/${encodeURIComponent(b.dataset.delTd)}`, { method: 'DELETE' });
           state.todos = (state.todos || []).filter((x) => x.id !== b.dataset.delTd);
           if (ui.editingTodoId === b.dataset.delTd) ui.editingTodoId = null;
           renderTodos();
-          showToast('已刪除待辦事項');
+          showToast(t('toastTodoDeleted'));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -1974,7 +2027,7 @@
       const list = publicConfig.availableThemes || [];
       themeSel.innerHTML = list
         .map(
-          (t) => `<option value="${esc(t.id)}" ${t.id === publicConfig.themeId ? 'selected' : ''}>${esc(t.name)}</option>`
+          (th) => `<option value="${esc(th.id)}" ${th.id === publicConfig.themeId ? 'selected' : ''}>${esc(th.name)}</option>`
         )
         .join('');
     }
@@ -1999,7 +2052,7 @@
     const themeId = document.getElementById('settingThemeSelect')?.value;
     const mapsListUrl = document.getElementById('settingMapsListUrl')?.value.trim();
     if (mapsListUrl && !/^https?:\/\//i.test(mapsListUrl)) {
-      showToast('請輸入有效嘅 http:// 或 https:// 網址', true);
+      showToast(t('toastInvalidUrl'), true);
       return;
     }
     try {
@@ -2021,7 +2074,7 @@
       applyBranding();
       document.getElementById('settingsModal').classList.add('hidden');
       renderApp();
-      showToast('已儲存設定與主題風格');
+      showToast(t('toastSettingsSaved'));
     } catch (err) {
       showToast(err.message, true);
     }
@@ -2040,7 +2093,7 @@
     const url = document.getElementById('mapsSyncUrlInput').value.trim();
     const msg = document.getElementById('mapsSyncMsg');
     if (!url || !/^https?:\/\//i.test(url)) {
-      msg.textContent = '❌ 請輸入有效嘅 http:// 或 https:// Google Maps Shared List 網址。';
+      msg.textContent = `❌ ${t('toastInvalidUrl')}`;
       msg.className = 'text-xs p-2.5 rounded-xl bg-[#FEE2E2] border border-[#F5B7B1] text-[#C05246]';
       msg.classList.remove('hidden');
       return;
@@ -2050,10 +2103,10 @@
       publicConfig = { ...publicConfig, ...res.meta };
       state.mapsListUrl = res.meta.mapsListUrl;
       renderApp();
-      msg.textContent = '✅ 已更新 Google Maps Shared List 網址！';
+      msg.textContent = t('mapsUrlSaved');
       msg.className = 'text-xs p-2.5 rounded-xl bg-[#EBF1EC] border border-[#CBDAC9] text-[#3E5F4E]';
       msg.classList.remove('hidden');
-      showToast('已更新 Google Maps Shared List 網址');
+      showToast(t('toastMapsUrlSaved'));
     } catch (err) {
       msg.textContent = `❌ ${err.message}`;
       msg.className = 'text-xs p-2.5 rounded-xl bg-[#FEE2E2] border border-[#F5B7B1] text-[#C05246]';
@@ -2067,7 +2120,7 @@
   document.getElementById('runAutoMapsSyncBtn').onclick = async () => {
     const msg = document.getElementById('mapsSyncMsg');
     const url = document.getElementById('mapsSyncUrlInput').value.trim();
-    msg.textContent = '正在嘗試連線到 Google Maps Shared List...';
+    msg.textContent = t('mapsSyncConnecting');
     msg.className = 'text-xs p-2.5 rounded-xl bg-[#FAF6EE] border border-[#E2D9C8] text-[#5C6460]';
     msg.classList.remove('hidden');
     try {
@@ -2090,7 +2143,7 @@
     const raw = document.getElementById('mapsPasteInput').value.trim();
     const msg = document.getElementById('mapsSyncMsg');
     if (!raw) {
-      showToast('請先貼上地點清單內容', true);
+      showToast(t('toastPasteEmpty'), true);
       return;
     }
     try {
@@ -2111,6 +2164,7 @@
   document.getElementById('openJsonBtn').onclick = async () => {
     const m = document.getElementById('jsonMsg');
     m.classList.add('hidden');
+    syncExportLinks();
     try {
       const snap = await api('/api/ui/export');
       document.getElementById('jsonTextarea').value = JSON.stringify(snap, null, 2);
@@ -2124,7 +2178,7 @@
     try {
       await navigator.clipboard.writeText(document.getElementById('jsonTextarea').value);
       const m = document.getElementById('jsonMsg');
-      m.textContent = '已複製 JSON！';
+      m.textContent = t('jsonCopied');
       m.className = 'text-xs text-[#3E5F4E]';
       m.classList.remove('hidden');
     } catch {}
@@ -2136,41 +2190,43 @@
       const res = await api('/api/ui/import', { method: 'POST', body: JSON.stringify({ mode: 'merge', data: parsed }) });
       await refreshState();
       document.getElementById('jsonModal').classList.add('hidden');
-      showToast(`已安全合併（新增 ${res.addedPois} / 更新 ${res.updatedPois} 個 POI）`);
+      showToast(t('toastJsonMerged', { added: res.addedPois, updated: res.updatedPois }));
     } catch (err) {
-      m.textContent = `JSON 匯入失敗：${err.message}`;
+      m.textContent = t('jsonImportFail', { msg: err.message });
       m.className = 'text-xs text-[#C05246]';
       m.classList.remove('hidden');
     }
   };
   document.getElementById('importJsonBtn').onclick = async () => {
     const m = document.getElementById('jsonMsg');
-    if (!confirm('確定要用呢份 JSON 完整覆蓋現有資料庫？（建議平時用「安全合併 (Merge)」）')) return;
+    if (!confirm(t('confirmReplaceJson'))) return;
     try {
       const parsed = JSON.parse(document.getElementById('jsonTextarea').value);
       await api('/api/ui/import', { method: 'POST', body: JSON.stringify({ mode: 'replace', data: parsed }) });
       await refreshState();
       document.getElementById('jsonModal').classList.add('hidden');
-      showToast('已覆蓋更新整份資料');
+      showToast(t('toastJsonReplaced'));
     } catch (err) {
-      m.textContent = `JSON 匯入失敗：${err.message}`;
+      m.textContent = t('jsonImportFail', { msg: err.message });
       m.className = 'text-xs text-[#C05246]';
       m.classList.remove('hidden');
     }
   };
   document.getElementById('resetAllBtn').onclick = async () => {
-    if (!confirm('確定重設為預設種子資料？所有修改都會被清除。')) return;
+    if (!confirm(t('confirmResetSeed'))) return;
     try {
       await api('/api/ui/reset', { method: 'POST' });
       await refreshState();
       document.getElementById('jsonModal').classList.add('hidden');
-      showToast('已重設為預設資料');
+      showToast(t('toastResetDone'));
     } catch (err) {
       showToast(err.message, true);
     }
   };
 
   async function boot() {
+    initLangSelectors();
+    applyStaticI18n();
     try {
       const cfg = await fetch('/api/public/config').then((r) => r.json());
       if (cfg?.buddies) publicConfig = { ...publicConfig, ...cfg };

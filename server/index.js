@@ -411,7 +411,8 @@ async function handleApi(req, res, url) {
 
   if (method === 'GET' && pathname === '/api/ui/print-html') {
     if (!requireSession(req, res)) return;
-    const html = generatePrintableHtml(db.exportSnapshot(), db.getPublicConfig());
+    const lang = url.searchParams.get('lang') || 'zh-HK';
+    const html = generatePrintableHtml(db.exportSnapshot(), db.getPublicConfig(), lang);
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -458,7 +459,8 @@ async function handleApi(req, res, url) {
     if (!requireSessionOrAi(req, res)) return;
     const dateStr = new Date().toISOString().slice(0, 10);
     const cfg = db.getPublicConfig();
-    const md = generateMarkdownArchive(db.exportSnapshot(), cfg);
+    const lang = url.searchParams.get('lang') || 'zh-HK';
+    const md = generateMarkdownArchive(db.exportSnapshot(), cfg, lang);
     res.writeHead(200, {
       'Content-Type': 'text/markdown; charset=utf-8',
       'Content-Disposition': `attachment; filename="${cfg.tripId}-archive-${dateStr}.md"`,

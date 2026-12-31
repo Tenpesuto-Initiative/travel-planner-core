@@ -1,92 +1,92 @@
-# 新手上手指南（唔識寫 Code 都睇得明）
+🌐 **Language / 語言 / 言語**: **English** | [香港廣東話](docs/zh-HK/GETTING_STARTED.md) | [繁體中文 (台灣)](docs/zh-TW/GETTING_STARTED.md) | [日本語](docs/ja/GETTING_STARTED.md)
 
-歡迎使用呢本**多人共用旅遊手帳**！呢份指南專為唔熟電腦技術嘅朋友而寫，全程唔講複雜術語，幫你用最簡單嘅方法同旅伴一齊夾行程。
+# Getting Started (No Coding Background Needed)
 
----
-
-## 呢個旅行手帳可以做啲乜？
-
-一組朋友共用一個簡單密碼就可以入到去（**唔使註冊帳號、唔使登入 Google**），一齊搞掂：
-
-- **🗺️ 互動比例地圖**：打開就睇到所有想去嘅景點、餐廳同酒店，撳圓點就彈出開放時間、休店日提醒、Google Maps 同訂房／搵食連結。
-- **📅 每日行程看板**：分好「待安排」同每日「上晝重點／下晝重點／附近順路參考」，睇得舒服又唔會排到太趕；手機睇會自動變直排＋快速跳轉。
-- **❤️ 投票同留言**：每個地點都可以畀心心、OK 或跳過，仲可以喺下面留言吹水。
-- **🧾 團體訂單 & 🔖 網站貼文**：集中放齊機票、酒店、租車確認號，同埋 IG／YouTube／攻略貼文（可以用 Tag 分類）。
-- **💬 待傾問題 & ✅ 待辦事項**：長期置頂喺第二行，仲會自動顯示你仲有幾條「未投」或者全團仲有幾項「未完」。
-- **📄 離線 PDF & 旅程後備份**：出發前撳一下就整到可列印／儲存落手機嘅離線 PDF 手冊（冇上網都睇到）；旅程後亦可以下載完整紀錄永久保存，唔使長開個網站。
+Welcome! This guide is written in plain language for anyone who wants a shared group travel planner without dealing with technical jargon.
 
 ---
 
-## 方法一（最簡單・唔使識任何電腦技術）：交俾 AI 幫你搞掂
+## What Can This Travel Planner Do?
 
-如果你平時已經有用 **Antigravity、ChatGPT、Claude、Gemini、Muse AI 或 Grok** 等 AI 助手，直接將呢個 GitHub 網址貼俾佢，再複製以下一段字改好 `<...>` 就得：
+Your whole group shares one simple passcode (**no sign-up, no Google account login needed**) to collaborate on:
+
+- **🗺️ Interactive Map**: See all candidate sights, restaurants, and hotels on one map. Click any pin for opening hours, closed-day warnings, Google Maps, and dining/hotel search links.
+- **📅 Day-by-Day Itinerary Board**: Organize places into "Unscheduled" and each day's **Morning Highlight / Afternoon Highlight / Nearby Ideas** so the trip stays relaxed.
+- **❤️ Votes & Comments**: Heart must-go spots, mark OK/skip, and leave notes for your friends.
+- **🧾 Bookings & 🔖 Saved Links**: Keep flight/hotel/car confirmation numbers and IG/YouTube/blog guides in one place.
+- **💬 Polls & ✅ To-Do Checklist**: Pinned on a dedicated second row with live counts showing how many polls still need your vote and how many tasks remain.
+- **🌐 4 Languages & 🎨 3 Themes**: Switch anytime between **Cantonese (HK)**, **Traditional Chinese (TW)**, **English**, and **Japanese**, and pick your favorite visual theme in Settings.
+- **📄 Offline PDF & Post-Trip Backup**: Export a printable offline PDF booklet before flying, and save a permanent Markdown or JSON archive after the trip.
+
+---
+
+## Option 1 (Easiest — Zero Setup Skills Needed): Let an AI Set It Up
+
+Open any AI assistant you already use (**Antigravity, ChatGPT, Claude, Gemini, Muse AI, Grok**, etc.), paste this GitHub link, and send:
 
 ```text
-我想用呢個 GitHub 專案幫我整一個朋友共用嘅旅遊手帳：
-<貼上呢個 GitHub 連結>
+I want to use this GitHub project to create a shared travel planner for my friends:
+<paste this GitHub link>
 
-請先閱讀入面嘅 AGENTS.md，然後用簡單易明嘅廣東話一步步問我以下資料並帶我整好：
-- 目的地同出發日數：<例如：北海道 5 日>
-- 旅伴人數與稱呼：<例如：4 個人，Alex / Ben / Chris / Dana>
-- 大家共用嘅簡單登入密碼：<例如：6868>
-- 想要嘅手帳配色：和紙米白 / 海風藍白 / 極簡霧灰
+Please read AGENTS.md first, then guide me step by step in simple English using these details:
+- Destination & length: <e.g., Hokkaido, 5 days>
+- Number of travelers & names: <e.g., 4 people: Alex, Ben, Chris, Dana>
+- Simple group passcode: <e.g., 6868>
+- Preferred theme: Techo Cream / Ocean Breeze / Minimal Mono
 
-請先幫我喺電腦開出嚟試睇，確認滿意先再教我放上網 share 俾朋友一齊用。
+Please let me preview it locally first, then help me put it online for my friends.
 ```
 
-AI 會自己一步步問你問題、幫你填好地圖同初始行程，唔使你自己手動改任何檔案。
+The AI will walk you through every step automatically.
 
 ---
 
-## 方法二（想自己喺電腦試玩示範版）：5 分鐘四步打開 Demo
+## Option 2 (Try the Demo on Your Computer in 5 Minutes)
 
-如果你純粹想喺自己電腦先睇吓個介面係點，跟住以下 4 步就得：
+### Step 1: Install Node.js (one-time)
+Go to [https://nodejs.org](https://nodejs.org), download the green **LTS** installer, and click Next/Continue until finished.
 
-### 第 1 步：安裝 Node.js（只需裝一次）
-去官方網站 [https://nodejs.org](https://nodejs.org)，揀左邊綠色嘅 **LTS（長期支援版）** 下載，打開安裝檔一直撳「下一步／Continue」直至完成。
+### Step 2: Download This Project
+1. Click the green **`<> Code`** button near the top of this GitHub page.
+2. Click **`Download ZIP`**.
+3. Unzip the downloaded file (for example, onto your Desktop).
 
-### 第 2 步：下載呢個旅遊手帳資料夾
-1. 喺呢個 GitHub 頁面右上角撳綠色 **`<> Code`** 掣。
-2. 揀 **`Download ZIP`**。
-3. 下載完之後**解壓縮**（例如放喺桌面，會見到一個資料夾）。
+### Step 3: Start the Demo
+Open a terminal inside the unzipped folder:
+- **Windows**: Open the folder → type `cmd` in the top address bar → press **Enter**.
+- **Mac**: Right-click the folder in Finder → **Services** → **New Terminal at Folder**.
 
-### 第 3 步：喺嗰個資料夾啟動試玩版
-打開你電腦嘅指令視窗：
-- **Windows**：打開解壓後嘅資料夾 → 喺頂部網址列輸入 `cmd` 然後按 **Enter**。
-- **Mac**：喺「Finder」搵到個資料夾 → 喺資料夾上右鍵揀「服務」→「**新增位於檔案夾的終端機視窗**」（或者打開「終端機」輸入 `cd ` 再將資料夾拖入去按 **Enter**）。
-
-然後輸入下面呢句並按 **Enter**：
+Type this command and press **Enter**:
 
 ```bash
 npm start
 ```
 
-見到畫面出現 `running at http://localhost:3000` 就代表成功開咗（**記得唔好閂呢個視窗**，用完先閂）。
+When you see `running at http://localhost:3000`, keep that window open.
 
-### 第 4 步：打開瀏覽器試玩
-1. 打開 Chrome／Safari／Edge，去網址：[`http://localhost:3000`](http://localhost:3000)
-2. 揀選 `Traveler A`（或者任何一位示範旅伴）。
-3. 輸入示範密碼：**`1234`**，撳「登入旅計画」就入到去！
-
----
-
-## 日常使用小貼士（俾所有旅伴睇）
-
-- **用 Google Maps 順手儲景點**：平時唔使特登開呢個網頁！見到想去嘅舖頭或景點，直接喺 Google Maps 撳「儲存」入去大家共用嘅 **Shared List**，之後再喺網頁右上角撳 **「🧭 同步 Maps」** 就可以匯入（或貼上清單文字／匯出檔）。
-- **一眼睇晒未搞掂嘅嘢**：頂部第二行固定放咗 **「💬 待傾問題」** 同 **「✅ 待辦事項」**，見到 `未投` 或 `未完` 提示就代表仲有嘢等你覆／等大家跟進。
-- **隨時改名、換色同換 Maps 清單**：撳標題隔離嘅 **「✏️ 設定名稱」**，就可以改旅程名、旅伴暱稱、Google Maps Shared List 網址，仲可以一撳切換 **3 種配色風格**（和紙米白 / 海風藍白 / 極簡霧灰）。
-- **出發前整定離線版**：撳頂部 **「📄 離線 PDF」**，再按「列印 / 儲存為 PDF」，就可以存落手機離線睇。
-- **旅程後留念或搬家**：喺 **「🔄 匯入 / 匯出」** 入面可以下載 **「📝 Markdown 永久封存」**（純文字紀錄，以後唔開網站都睇到）或者 **「📦 完整備份 JSON」**（方便將來搬去第二個地方繼續用）。
+### Step 4: Open in Your Browser
+1. Open Chrome, Safari, or Edge and visit [`http://localhost:3000`](http://localhost:3000).
+2. Switch the language selector at the top-right to **English** (if not auto-detected).
+3. Pick `Traveler A`, enter demo passcode **`1234`**, and click **Sign In**.
 
 ---
 
-## 常見問題（FAQ）
+## Everyday Tips for Your Group
 
-**Q：我啲旅伴要唔要註冊帳號或者識用 GitHub？**
-A：完全唔使！放上網之後，你只需將條網址同共用密碼 Send 俾佢哋，手機開瀏覽器揀自己個名、入密碼就用得。
+- **Save places straight in Google Maps**: Friends don't even have to open this web app to suggest places — just save spots to your shared Google Maps list, then click **🧭 Sync Maps** in the app.
+- **Change trip name, theme, or Shared List URL anytime**: Click **✏️ Settings** next to the trip title.
+- **Export before flying**: Click **📄 Offline PDF** → **Print / Save as PDF** to keep an offline copy on your phone.
+- **Archive after the trip**: Open **🔄 Import / Export** to download a **📝 Markdown Archive** or **📦 Full Backup JSON**.
 
-**Q：我哋自己嘅旅程資料會唔會公開俾其他人喺 GitHub 睇到？**
-A：唔會。呢個公開範本入面只有虛構嘅示範小島資料。你自己建立嘅旅程資料、密碼同清單預設都唔會上傳去公開 GitHub。
+---
 
-**Q：整好之後，平時用呢個 App 要唔要一直俾錢用 AI？**
-A：唔使。個網頁手帳本身可以 **100% 獨立運作**；AI 只係選配工具，例如幫你初次建立旅程、或者偶爾幫手查下餐廳營業時間同休店日。
+## FAQ
+
+**Q: Do my friends need a GitHub or Google account?**
+A: No! Once hosted online, just share the link and your group passcode.
+
+**Q: Will my private trip data be exposed on GitHub?**
+A: No. This public template only contains a fictional demo island. Private trips stay excluded by `.gitignore`.
+
+**Q: Do we need to pay for AI to keep using the app?**
+A: No. The web app runs 100% independently without AI.

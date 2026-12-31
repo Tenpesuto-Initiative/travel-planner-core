@@ -81,8 +81,9 @@ If the user wants an ongoing AI assistant (Antigravity `/schedule`, Gemini, Clau
 ---
 
 ## Key Repository Files
-- `GETTING_STARTED.md` — Plain-language onboarding guide for non-technical friends
-- `README.md` — Project overview
+- `GETTING_STARTED.md` — Plain-language onboarding guide for non-technical friends (English; localized versions in `docs/zh-HK/`, `docs/zh-TW/`, `docs/ja/`)
+- `README.md` — Project overview (English; localized versions in `docs/zh-HK/`, `docs/zh-TW/`, `docs/ja/`)
+- `public/i18n.js` — Built-in 4-language UI dictionary (`zh-HK`, `zh-TW`, `en`, `ja`)
 - `API_DOCS.md` — Complete REST API & two-tier AI rules
 - `starter-pack/DEPLOY_GUIDE.md` — Deployment & security checklist
 - `starter-pack/AI_AGENT_SETUP.md` — Multi-model agent & Maps sync setup
